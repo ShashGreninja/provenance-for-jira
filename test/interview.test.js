@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildBacklog } from '../src/core/questions.js';
 import {
-  dropWaiting, end, importTranscript, judgeWaiting, keep, record, reopen, report, skip, suggest, waitingGuide,
+  addCheck, dropWaiting, end, importTranscript, judgeWaiting, keep, questionGuide, record, reopen, report, skip, suggest, waitingGuide,
 } from '../src/core/interview.js';
 import { exchanges, guessCandidate, parseTranscript } from '../src/core/transcript.js';
-import { parseJudgements } from '../src/core/rules.js';
+import { parseChecks } from '../src/core/rules.js';
 import { reportPdf, transcriptPdf } from '../src/pdf.js';
 
 const ev = (label) => ({ type: 'commit', label, url: 'https://github.com/a/planner/commit/1234567' });
@@ -151,14 +151,21 @@ test('both PDFs are created, also with long, foreign and unusual text', async ()
   await transcriptPdf(issue, fresh(), 1.8e12); // nothing asked yet
 });
 
-test('judgements are read from plain lines, one long line or JSON', () => {
-  const lines = 'p1 | correct | level 2 | matches code: yes | confidence 5 | admits the error\np2 | off topic | level 0 | matches code: no | confidence 4 | talks about lunch';
-  const want = { id: 'p1', verdict: 'correct', level: 2, matchesCode: 'yes', confidence: 5, reason: 'admits the error' };
-  assert.deepEqual(parseJudgements(lines)[0], want);
-  assert.equal(parseJudgements(lines)[1].verdict, 'off_topic');
-  assert.equal(parseJudgements(lines.replace('\n', ' ')).length, 2);
-  assert.deepEqual(parseJudgements(JSON.stringify([want])), [want]);
-  assert.deepEqual(parseJudgements('all good'), []);
+test('Rovo findings are stored beside an answer, and only a person rates it', () => {
+  const [one, two] = parseChecks('p1 | matches: names evaluate | conflicts: none | missing: what it returns | follow-up: What does evaluate return?\np2 | matches: none | conflicts: says Redis | missing: none | follow-up: none');
+  assert.deepEqual(one, { id: 'p1', check: { matches: 'names evaluate', conflicts: '', missing: 'what it returns', followUp: 'What does evaluate return?' } });
+  assert.equal(two.check.conflicts, 'says Redis');
+  assert.deepEqual(parseChecks('p1 | correct | level 4'), []); // a rating has nowhere to go
+  let rec = keep(fresh(), { questionId: suggest(fresh()).id, answer: 'it plans outdoor time' });
+  rec = addCheck(rec, 'p1', one.check);
+  assert.equal(rec.turns.length, 0);
+  assert.equal(report(rec).questions, 0);
+  rec = judgeWaiting(rec, 'p1', { source: 'interviewer', verdict: 'vague' });
+  assert.deepEqual([rec.turns[0].source, rec.turns[0].verdict, rec.turns[0].check.missing], ['interviewer', 'vague', 'what it returns']);
+  assert.equal(suggest(rec).question, 'What does evaluate return?'); // Rovo's follow-up is used
+  assert.throws(() => addCheck(rec, 'p1', one.check), /already judged/);
+  const seen = JSON.stringify([waitingGuide(keep(fresh(), { questionId: suggest(fresh()).id, answer: 'x y z' })), questionGuide(fresh(), suggest(fresh()))]);
+  assert.doesNotMatch(seen, /"(levels|aimedAtLevel|verdict|level|advice)"/);
 });
 
 test('openly correcting the resume is a good answer, but no proof of ownership', () => {

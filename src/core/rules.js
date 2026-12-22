@@ -110,15 +110,21 @@ export const RUBRIC = {
 /** "Strong, level 1" looks like a mistake unless the page says what the question was worth. */
 export const levelText = (t) => (t.kind === 'opener' && t.verdict === 'correct' && t.credited === 1 ? 'Level 1 of 4, all a warm-up question can show' : `Level ${t.credited} of 4`);
 
-/** Rovo sends one readable line per answer, because the interviewer confirms exactly this text. JSON works too. */
-export function parseJudgements(text) {
-  const raw = String(text || '').trim();
-  if (/^\[/.test(raw)) { try { const list = JSON.parse(raw); return Array.isArray(list) ? list : []; } catch (e) { return []; } }
-  return raw.split(/\n+|\s*;;\s*|\s+(?=p\d+\s*\|)/).map((line) => {
-    const cells = line.split('|').map((c) => c.trim());
-    const [id, verdict, level, matches, confidence, ...reason] = cells;
-    const digit = (v) => (/\d/.test(v || '') ? Number(v.match(/\d/)[0]) : null);
-    if (!/^p\d+$/.test(id) || cells.length < 5) return null;
-    return { id, verdict: verdict.toLowerCase().replace(/\s+/g, '_'), level: digit(level), matchesCode: (/\b(yes|no|unclear)\b/i.exec(matches) || ['', 'unclear'])[1].toLowerCase(), confidence: digit(confidence), reason: reason.join(' ') };
+/**
+ * Rovo's findings, one readable line per answer, because the interviewer confirms exactly this text:
+ * p1 | matches: ... | conflicts: ... | missing: ... | follow-up: ...
+ * There is no field for a rating. Rovo compares, people judge.
+ */
+export function parseChecks(text) {
+  return String(text || '').trim().split(/\n+|\s+(?=p\d+\s*\|)/).map((line) => {
+    const [id, ...cells] = line.split('|').map((c) => c.trim());
+    if (!/^p\d+$/.test(id)) return null;
+    const field = (name) => {
+      const cell = cells.find((c) => c.toLowerCase().startsWith(name)) || '';
+      const value = cell.slice(cell.indexOf(':') + 1).replace(/\s+/g, ' ').trim().slice(0, 300);
+      return !cell.includes(':') || /^(none|nothing|n\/a|-)?\.?$/i.test(value) ? '' : value;
+    };
+    const check = { matches: field('match'), conflicts: field('conflict'), missing: field('missing'), followUp: field('follow') };
+    return Object.values(check).some(Boolean) ? { id, check } : null;
   }).filter(Boolean);
 }

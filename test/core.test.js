@@ -7,7 +7,7 @@ import git from 'isomorphic-git';
 import { parseRepoUrl, readRepository } from '../src/core/git.js';
 import { analyzeProject, requirements } from '../src/core/analyze.js';
 import { buildBacklog } from '../src/core/questions.js';
-import { givesAway, judge, judgingGuide, rank, record, report, resolveItem, revise, suggest } from '../src/core/interview.js';
+import { givesAway, judge, questionGuide, rank, record, report, resolveItem, revise, suggest } from '../src/core/interview.js';
 
 const ME = { name: 'Sam Dev', email: '123+samdev@users.noreply.github.com' };
 const OTHER = { name: 'Lee', email: 'lee@example.com' };
@@ -110,7 +110,7 @@ test('history questions hide the old line', async () => {
   const q = rec.items.find((i) => i.kind === 'history:changed');
   assert.match(q.hidden, /\[:10\]/);
   assert.ok(!q.question.includes('[:10]'));
-  assert.ok(judgingGuide(rec, q).interviewerOnly.reference.includes('[:10]'));
+  assert.ok(questionGuide(rec, q).interviewerOnly.reference.includes('[:10]'));
   assert.ok(givesAway(q, 'Why did you move from 10 to a smaller batch?'));
   assert.ok(!givesAway(q, 'What went wrong before that change?'));
   assert.ok(rec.items.some((i) => i.kind === 'history:removed' && i.question.includes('backoff_table')));

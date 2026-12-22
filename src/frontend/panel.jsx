@@ -72,7 +72,7 @@ function Ask({ state, run, busy, canRovo }) {
   const input = { questionId: asking ? null : next.id, question: asking ? question : null, answer: note };
   const judge = async (verdict) => { if (await run('record', { ...input, verdict })) clear(); };
   const later = async () => { const res = await run('keep', input); if (res) clear(); return res; };
-  const withRovo = async () => { if (await later()) askRovo(`Judge the waiting answers for ${issue.key}.`); };
+  const withRovo = async () => { if (await later()) askRovo(`Compare the waiting answers for ${issue.key} with the code.`); };
   const cannotSave = busy || !note.trim() || (asking && !question.trim());
   const skip = async () => { if (await run('skip', { question: next.question })) clear(); };
   return (
@@ -117,13 +117,13 @@ function Ask({ state, run, busy, canRovo }) {
             <Label labelFor="note">Candidate's answer</Label>
             <TextArea key={`note-${round}`} id="note" onChange={(e) => setNote(e.target.value)} placeholder="Type the answer or its key points, or leave this empty and import the meeting transcript later." />
             <Inline space="space.100" shouldWrap>
-              {canRovo && <Button appearance="primary" isDisabled={cannotSave} onClick={withRovo}>Judge with Rovo</Button>}
+              {canRovo && <Button appearance="primary" isDisabled={cannotSave} onClick={withRovo}>Check with Rovo</Button>}
               <Button isDisabled={cannotSave} onClick={later}>Save and judge later</Button>
             </Inline>
-            {canRovo && <Text>Rovo compares the answer with the code and its history. Fixed rules then check Rovo's judgement.</Text>}
+            {canRovo && <Text>Rovo shows what matches the code, what conflicts and what is missing. You decide the rating.</Text>}
           </Stack>
           <Stack space="space.100">
-            <Heading size="xsmall">{canRovo ? 'Or judge it yourself' : 'How was the answer?'}</Heading>
+            <Heading size="xsmall">How was the answer?</Heading>
             <Judge busy={busy} disabled={asking && !question.trim()} onPick={judge} />
           </Stack>
         </Stack>
@@ -159,17 +159,31 @@ function Import({ run, busy }) {
   );
 }
 
+/** What Rovo found when it compared an answer with the code. Never a rating. */
+const Findings = ({ check }) => (check ? (
+  <Box padding="space.100" backgroundColor="color.background.neutral">
+    <Stack space="space.050">
+      <Text><Strong>Rovo compared this with the code</Strong></Text>
+      {check.matches && <Text><Strong>Matches:</Strong> {check.matches}</Text>}
+      {check.conflicts && <Text><Strong>Conflicts:</Strong> {check.conflicts}</Text>}
+      {check.missing && <Text><Strong>Missing:</Strong> {check.missing}</Text>}
+      {check.followUp && <Text><Strong>You could ask:</Strong> {check.followUp}</Text>}
+    </Stack>
+  </Box>
+) : null);
+
 const Waiting = ({ state, run, busy, canRovo }) => (
   <Stack space="space.150">
     <Inline spread="space-between" alignBlock="center" shouldWrap space="space.100">
-      <Heading size="small">{count(state.pending.length, 'answer')} to judge</Heading>
-      {canRovo && <Button appearance="primary" onClick={() => askRovo(`Judge the waiting answers for ${state.issue.key}.`)}>Judge all with Rovo</Button>}
+      <Heading size="small">{count(state.pending.length, 'answer')} waiting for your rating</Heading>
+      {canRovo && <Button appearance="primary" onClick={() => askRovo(`Compare the waiting answers for ${state.issue.key} with the code.`)}>Check all with Rovo</Button>}
     </Inline>
     {state.pending.map((p) => (
       <Box key={p.id} padding="space.150" backgroundColor="elevation.surface.sunken">
         <Stack space="space.100">
           <Text><Strong>{p.question}</Strong></Text>
           <Text>{p.answer}</Text>
+          <Findings check={p.check} />
           <Inline space="space.100" shouldWrap><Judge busy={busy} onPick={(verdict) => run('judgeWaiting', { id: p.id, verdict })} /><Button appearance="subtle" isDisabled={busy} onClick={() => run('dropWaiting', { id: p.id })}>Remove</Button></Inline>
         </Stack>
       </Box>
@@ -192,6 +206,7 @@ function Answer({ t, run, busy }) {
         {t.quote ? <Text>"{t.quote}"</Text> : <Text>No notes taken.</Text>}
         {t.reason && <Text>{t.reason}</Text>}
         {t.notes.map((n) => <Text key={n}>{n}</Text>)}
+        <Findings check={t.check} />
         <Evidence items={t.evidence} />
         {edit ? (
           <Stack space="space.100">

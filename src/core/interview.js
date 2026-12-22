@@ -169,7 +169,7 @@ export function judge(rec, item, answer, proposal) {
   } else if (!verdict) {
     const enough = specific.length >= T.fallbackNames;
     [verdict, level] = enough ? ['partial', 1] : ['vague', 0];
-    reason = `Checked by rules only: the answer names ${count(specific.length, 'specific part')} of the code. An interviewer or Rovo should judge it.`;
+    reason = `Checked by rules only: the answer names ${count(specific.length, 'specific part')} of the code. An interviewer should judge it.`;
   }
   let credited = ['correct', 'partial'].includes(verdict) ? Math.min(level, item.level + (verdict === 'correct' ? 1 : 0)) : 0;
   if (source === 'rovo') {
@@ -225,7 +225,7 @@ function roomFor(rec) {
 }
 const usualLevel = (item, verdict) => ({ correct: Math.max(1, item.level), partial: Math.max(1, item.level - 1) }[verdict] || 0);
 
-/** Keep an answer without a judgement. Rovo or the interviewer can judge it later. */
+/** Keep an answer without a judgement. The interviewer judges it later. */
 export function keep(stored, input) {
   const rec = { ...stored };
   roomFor(rec);
@@ -241,12 +241,19 @@ function waitingEntry(rec, item, question, answer, from) {
   return { id: `p${seq}`, itemId: known ? item.id : null, item: known ? null : { ...item, code: null }, question, answer, from };
 }
 
+/** Store what Rovo found when it compared a waiting answer with the code. This never rates the answer. */
+export function addCheck(rec, id, check) {
+  if (!waiting(rec).some((p) => p.id === id)) throw new Error('This answer is already judged or was removed.');
+  return { ...rec, pending: waiting(rec).map((p) => (p.id === id ? { ...p, check } : p)) };
+}
+
 /** Judge one waiting answer. */
 export function judgeWaiting(rec, id, proposal) {
   const entry = waiting(rec).find((p) => p.id === id);
   if (!entry) throw new Error('This answer is already judged or was removed.');
   const item = itemOf(rec, entry);
-  const turn = { ...judge(rec, item, entry.answer, proposal), answerFrom: entry.from };
+  const followUp = proposal.followUp || (entry.check && entry.check.followUp);
+  const turn = { ...judge(rec, item, entry.answer, { ...proposal, followUp }), answerFrom: entry.from, check: entry.check || null };
   if (entry.from === 'transcript') turn.question = entry.question;
   return { ...rec, turns: [...rec.turns, turn], pending: waiting(rec).filter((p) => p.id !== id) };
 }
@@ -400,20 +407,20 @@ export function rank(entries) {
   });
 }
 
-/** The answers that wait for a judgement, each with what is needed to judge it. */
+/** The answers that wait for a judgement, each with what is needed to compare it with the code. */
 export function waitingGuide(rec) {
   return waiting(rec).slice(0, 12).map((p) => {
     const item = itemOf(rec, p);
-    return { id: p.id, question: p.question, answer: p.answer, area: item.area, aimedAtLevel: item.level, project: item.project, levels: RUBRIC[item.area], reference: item.expect || null, change: item.diff || null, code: item.code ? item.code.slice(0, 1200) : null };
+    return { id: p.id, question: p.question, answer: p.answer, project: item.project, alreadyChecked: Boolean(p.check), reference: item.expect || null, change: item.diff || null, code: item.code ? item.code.slice(0, 1200) : null };
   });
 }
 
-/** What the Rovo agent needs to judge the answer to one question. */
-export function judgingGuide(rec, item) {
+/** The next question for the Rovo agent, with the material behind it. No levels or ratings. */
+export function questionGuide(rec, item) {
   if (!item.question) return { done: true, message: item.reason };
   return {
-    questionId: item.id, question: item.question, whyThisQuestion: item.reason, area: item.area, aimedAtLevel: item.level, project: item.project,
-    simplerWording: item.simple || null, advice: item.advice || undefined, questionNumber: rec.turns.length + waiting(rec).length + 1, questionLimit: QUESTION_LIMIT, levels: RUBRIC[item.area],
+    questionId: item.id, question: item.question, whyThisQuestion: item.reason, project: item.project,
+    simplerWording: item.simple || null, questionNumber: rec.turns.length + waiting(rec).length + 1, questionLimit: QUESTION_LIMIT,
     interviewerOnly: { reference: item.expect || null, change: item.diff || null, code: item.code || null, evidence: item.evidence },
   };
 }
