@@ -238,7 +238,7 @@ function defaultFollowUp(item, verdict) {
     if (item.area === 'ownership') return `Which change in ${p} did you make for this yourself, and what problem did it solve?`;
     if (item.area === 'job_fit' || item.level >= 4) return `Which file of ${p} would you change first for this, and what exactly would you change in it?`;
     if (item.area === 'design_reasoning') return 'What other way of doing this did you consider, and why did you not use it?';
-    return `Which function or file in ${p} does this, and what does it do step by step?`;
+    return item.level <= 1 ? `Name one part of ${p} that you built yourself. Which file is it in, and what does it do, step by step?` : `Which function or file in ${p} does this, and what does it do step by step?`;
   }
   return null;
 }

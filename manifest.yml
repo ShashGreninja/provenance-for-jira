@@ -121,7 +121,7 @@ modules:
           title: Matches code
           type: string
           required: true
-          description: One of yes, no, unclear
+          description: One of yes, no, unclear. Use unclear when the answer states nothing that can be checked
         confidence:
           title: Confidence
           type: integer
