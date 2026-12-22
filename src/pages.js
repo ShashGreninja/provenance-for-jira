@@ -60,5 +60,15 @@ export function adfToText(node) {
   const inner = (node.content || []).map(adfToText).join('');
   if (node.type === 'listItem') return `- ${inner.trim()}\n`;
   if (node.type === 'heading') return `# ${inner}\n`;
-  return node.type === 'paragraph' ? `${inner}\n` : inner;
+  return ['paragraph', 'codeBlock'].includes(node.type) ? `${inner}\n` : inner;
+}
+
+/** Resume lines in a description: the bullets, or without bullets the plain lines below the repository link. */
+export function claimLines(description) {
+  const all = description.split('\n').map((l) => l.trim()).filter(Boolean);
+  const isLink = (l) => /https?:\/\//.test(l);
+  const bullet = /^[-*\u2022]\s+/;
+  const bullets = all.filter((l) => bullet.test(l) && !isLink(l));
+  const below = all.some(isLink) ? all.slice(all.findIndex(isLink) + 1).filter((l) => !isLink(l) && !l.startsWith('# ')) : [];
+  return (bullets.length ? bullets : below).map((l) => l.replace(bullet, '')).slice(0, 8);
 }

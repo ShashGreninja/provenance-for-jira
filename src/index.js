@@ -5,7 +5,7 @@ import { Queue } from '@forge/events';
 import { fetchRepository, parseRepoUrl } from './core/git.js';
 import { analyzeProject, requirements } from './core/analyze.js';
 import { buildBacklog, judgingGuide, rank, record, report, revise, suggest } from './core/interview.js';
-import { adfToText, rankingPage, reportPage, storageToText, summaryComment } from './pages.js';
+import { adfToText, claimLines, rankingPage, reportPage, storageToText, summaryComment } from './pages.js';
 
 const queue = new Queue({ key: 'repository-analysis' });
 const recordKey = (issueId) => `iv:${issueId}`;
@@ -91,9 +91,8 @@ const REPO_LINK = /https?:\/\/(?:www\.)?(?:github\.com|bitbucket\.org)\/[\w.-]+\
 
 function suggestInput(issue, jd) {
   const repos = [...new Set((issue.description.match(REPO_LINK) || []).map((u) => u.replace(/\.$/, '')))].slice(0, 2);
-  const claims = issue.description.split('\n').filter((l) => /^- /.test(l) && !/https?:\/\//.test(l)).map((l) => l.slice(2)).slice(0, 8);
   const first = repos[0] && parseRepoUrl(repos[0]);
-  return { repos: repos.join('\n'), claims: claims.join('\n'), handle: first ? first.owner : '', jd: jd || '' };
+  return { repos: repos.join('\n'), claims: claimLines(issue.description).join('\n'), handle: first ? first.owner : '', jd: jd || '' };
 }
 
 const resolver = new Resolver();
@@ -221,6 +220,7 @@ export async function analyzeRepositories(event) {
     });
     const analyses = repos.map((r, n) => analyzeProject(r, { handles, claims: owned[n], reqs }));
     const warnings = repos.filter((r) => r.truncated).map((r) => `${r.repo} has a long history. Only the most recent commits were read.`);
+    if (!claims.length) warnings.push('No resume lines were given, so no claims were checked. To add them, choose Start over in the Repository evidence tab.');
     if (!reqs.length) warnings.push('No requirements were found in the job description, so job fit is not assessed.');
     next = { status: 'ready', input, projects: analyses.map((a) => a.project), reqs, items: buildBacklog(analyses, reqs), turns: [], warnings };
   } catch (e) {
