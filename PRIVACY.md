@@ -26,6 +26,10 @@ In Forge storage, which is hosted by Atlassian. The developer runs no separate s
 
 Pasted meeting transcripts are used to find questions and answers. Only the questions and answers that are found are kept.
 
+## Error logs
+
+If a repository check fails, the app logs the type of error so the developer can fix it. It does not log candidate details, answers or repository content. A site admin can turn off the developer's access to logs at admin.atlassian.com.
+
 ## Deleting data
 
 **Start over** in the Repository evidence tab deletes the stored record for that candidate. The most recent job description entered in a Jira project is kept to fill in the form for the next candidate, until it is replaced. Confluence pages, Jira comments and downloaded PDFs stay until someone deletes them.
