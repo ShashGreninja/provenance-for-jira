@@ -25,7 +25,7 @@ export function reportPage(issue, rec, r) {
 }
 
 export function rankingPage(project, rows) {
-  return `<p>Order for <strong>${esc(project)}</strong>, from interview evidence and job fit. Fluency, answer length and number of projects are not used. This supports the hiring team and is not a hiring decision.</p>${
+  return `<p>Order for <strong>${esc(project)}</strong>, from interview evidence and job fit. Equal scores share a place. "Not settled" does not affect the order. Contradicted ownership is placed last. Fluency, answer length and number of projects are not used. This supports the hiring team and is not a hiring decision.</p>${
     table(['Place', 'Candidate', 'Ownership', 'Questions', 'Why'], rows.map((r) => [r.place, `<a href="${esc(r.url)}">${esc(r.key)}</a> ${esc(r.name)}`, esc(r.label), r.questions, esc(r.reason)]))}`;
 }
 

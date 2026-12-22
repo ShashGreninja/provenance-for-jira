@@ -16,7 +16,6 @@ export const T = {
   minConfidence: 3, // below this, a Rovo judgement counts neither way
   jobFitIndirect: 2,
   jobFitWeight: 0.6,
-  authorBonus: 0.1,
   fallbackNames: 3,
   stuckAfter: 4, // this many misses in a row: suggest ending the interview
   notShownMinAsked: 4,

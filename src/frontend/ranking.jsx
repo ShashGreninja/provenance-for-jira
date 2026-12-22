@@ -30,7 +30,7 @@ function App() {
       {problem}
       {data.rows.length ? (
         <Stack space="space.300">
-          <Text>Ordered by job fit and skills shown in interviews. Fluency, answer length and number of projects are not used. This supports the hiring team and is not a hiring decision.</Text>
+          <Text>Ordered by score: 60% job fit and 40% skills shown in interviews, or skills alone without a job description. Must-haves count double. Equal scores share a place. "Not settled" does not affect the order. Contradicted ownership is placed last. Fluency, answer length and number of projects are not used. This supports the hiring team and is not a hiring decision.</Text>
           <DynamicTable
             head={{ cells: [cell('n', 'Place'), cell('c', 'Candidate'), cell('o', 'Ownership'), cell('q', 'Questions'), cell('s', 'Score'), cell('w', 'Why this place')] }}
             rows={data.rows.map((r) => ({

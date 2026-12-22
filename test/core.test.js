@@ -179,6 +179,38 @@ test('ranking: unsettled is not punished like contradicted, and order is stable'
   assert.deepEqual(rank([...entries].reverse()), rank(entries));
 });
 
+test('ranking: confirmed ownership gives no hidden advantage, and equal scores share a place', async () => {
+  let confirmed = await makeRecord();
+  for (let n = 0; n < 6; n++) confirmed = say(confirmed, GOOD);
+  const slip = { ...confirmed.turns[0], turn: 7, verdict: 'wrong', credited: 0, matchesCode: 'no' };
+  const unsettled = { ...confirmed, turns: [...confirmed.turns, slip] };
+  assert.equal(report(confirmed).outcome, 'confirmed');
+  assert.equal(report(unsettled).outcome, 'not_settled');
+  const weaker = { ...confirmed, turns: confirmed.turns.map((t) => ({ ...t, credited: Math.min(t.credited, 2) })) };
+  assert.equal(report(weaker).outcome, 'confirmed');
+  const rows = rank([{ key: 'A-1', name: 'a', rec: weaker }, { key: 'A-2', name: 'b', rec: confirmed }, { key: 'A-10', name: 'c', rec: unsettled }]);
+  assert.deepEqual(rows.map((r) => [r.key, r.place]), [['A-2', 1], ['A-10', 1], ['A-1', 3]]);
+  assert.equal(rows[0].score, rows[1].score);
+  assert.ok(rows[1].score > rows[2].score);
+  assert.match(rows[1].reason, /not held against the candidate.*Same score as A-2/);
+  assert.doesNotMatch(rows.map((r) => r.reason).join(' '), /Confirming it/);
+});
+
+test('ranking: a small lead beats confirmed ownership, and contradicted ownership stays last', async () => {
+  let confirmed = await makeRecord();
+  for (let n = 0; n < 6; n++) confirmed = say(confirmed, GOOD);
+  const slip = { ...confirmed.turns[0], turn: 7, verdict: 'wrong', credited: 0, matchesCode: 'no' };
+  const ahead = { ...confirmed, turns: [...confirmed.turns.map((t) => (t.area === 'design_reasoning' ? { ...t, credited: t.credited + 1 } : t)), slip] };
+  assert.equal(report(confirmed).outcome, 'confirmed');
+  assert.equal(report(ahead).outcome, 'not_settled');
+  let bad = await makeRecord();
+  for (let n = 0; n < 6; n++) bad = say(bad, 'load_queue reads from Redis.', { verdict: 'wrong', level: 0, matchesCode: 'no' });
+  const rows = rank([{ key: 'A-1', name: 'a', rec: confirmed }, { key: 'A-2', name: 'b', rec: ahead }, { key: 'A-3', name: 'c', rec: bad }]);
+  assert.deepEqual(rows.map((r) => r.key), ['A-2', 'A-1', 'A-3']);
+  assert.ok(rows[0].score > rows[1].score && rows[0].score - rows[1].score < 10); // the old bonus would have reversed these two
+  assert.equal(rows[2].outcome, 'contradicted');
+});
+
 test('the stored record stays far below the 240 KB storage limit', async () => {
   let rec = await makeRecord();
   for (let n = 0; n < 20; n++) rec = record(rec, { question: `How does number${n} part${n} thing${n} work?`, answer: 'x'.repeat(9000) });

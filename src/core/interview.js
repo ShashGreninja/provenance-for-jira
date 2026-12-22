@@ -385,7 +385,10 @@ export function report(rec) {
   return { outcome, label, projects, skills, jobFit, notes: { verified, contradicted, unclear }, questions: turns.length, waiting: waiting(rec).length, ended: Boolean(rec.endedAt) };
 }
 
-/** Rank candidates from their reports. Fluency, answer length and number of projects are not inputs. */
+/**
+ * Rank candidates by the score people see. Equal scores share a place. Only contradicted ownership
+ * changes the order; confirmed and unsettled do not. Fluency, answer length and number of projects are not inputs.
+ */
 export function rank(entries) {
   const rows = entries.map(({ key, name, rec }) => {
     const r = report(rec);
@@ -394,11 +397,12 @@ export function rank(entries) {
     const fit = total ? r.jobFit.reduce((n, j) => n + (j.level || 0) * weight(j), 0) / total : 0;
     const skills = SKILLS.reduce((n, a) => n + (r.skills[a].level || 0), 0) / 12;
     const score = total ? T.jobFitWeight * fit + (1 - T.jobFitWeight) * skills : skills;
-    return { key, name, r, fit, skills, score, sort: score + (r.outcome === OUTCOME.AUTHOR ? T.authorBonus : 0), last: r.outcome === OUTCOME.NOT_AUTHOR };
+    return { key, name, r, score: Math.round(score * 100), last: r.outcome === OUTCOME.NOT_AUTHOR };
   });
-  const order = (a, b) => a.last - b.last || Math.round((b.sort - a.sort) * 1e4) || a.key.localeCompare(b.key, 'en', { numeric: true });
-  rows.sort(order);
-  return rows.map((x, i) => {
+  const byScore = (a, b) => a.last - b.last || b.score - a.score;
+  rows.sort((a, b) => byScore(a, b) || a.key.localeCompare(b.key, 'en', { numeric: true })); // the key only keeps the list stable
+  return rows.map((x) => {
+    const tied = rows.filter((o) => o !== x && !byScore(o, x)).map((o) => o.key);
     const musts = x.r.jobFit.filter((j) => j.priority !== 'nice');
     const shown = SKILLS.filter((a) => x.r.skills[a].level).map((a) => `${AREA_LABEL[a].toLowerCase()} at level ${x.r.skills[a].level}`);
     const early = x.r.questions < T.fewQuestions ? ` Early result: only ${count(x.r.questions, 'question')} so far.` : '';
@@ -406,10 +410,10 @@ export function rank(entries) {
     let reason = `Ownership confirmed. ${base}`;
     if (x.last) reason = `Answers and repository contradict the claimed ownership, so placed last. ${base}`;
     else if (x.r.outcome === OUTCOME.INCONCLUSIVE) {
-      const better = 1 + rows.filter((o) => o !== x && order(o, { ...x, sort: x.score + T.authorBonus }) < 0).length;
-      reason = `${x.r.label === 'Not settled' ? 'Ownership not settled, and not held against the candidate.' : `Ownership not shown in ${count(x.r.questions, 'question')}.`} ${better < i + 1 ? `Confirming it would move them to #${better}, so a follow-up matters.` : 'Confirming it would not change this place.'} ${base}`;
+      reason = `${x.r.label === 'Not settled' ? 'Ownership not settled, and not held against the candidate.' : `Ownership not shown in ${count(x.r.questions, 'question')}.`} ${base}`;
     }
-    return { place: i + 1, key: x.key, name: x.name, outcome: x.r.outcome, label: x.r.label, score: Math.round(x.score * 100), questions: x.r.questions, reason };
+    if (tied.length) reason += ` Same score as ${tied.join(', ')}, so they share this place.`;
+    return { place: 1 + rows.filter((o) => byScore(o, x) < 0).length, key: x.key, name: x.name, outcome: x.r.outcome, label: x.r.label, score: x.score, questions: x.r.questions, reason };
   });
 }
 
