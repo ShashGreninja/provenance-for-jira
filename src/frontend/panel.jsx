@@ -13,6 +13,7 @@ const TONE = {
 const VERDICT = { correct: 'Correct', partial: 'Partly correct', wrong: 'Conflicts with the code', vague: 'Too vague', off_topic: 'Off topic', no_answer: 'No answer' };
 const CLAIM = { verified: 'Supported', contradicted: 'Contradicted', unclear: 'Ask about it' };
 const verdictOptions = Object.entries(VERDICT).map(([value, label]) => ({ value, label }));
+const needsLevel = (v) => Boolean(v) && ['correct', 'partial'].includes(v.value);
 const levelOptions = (area) => RUBRIC[area].map((t, n) => ({ value: n, label: `${n}: ${t}` }));
 
 const Evidence = ({ items }) => (items && items.length ? (
@@ -108,7 +109,7 @@ function Ask({ state, run, busy, canRovo }) {
         <Label labelFor="verdict">Your judgement (content only, not fluency)</Label>
         <Select inputId="verdict" value={verdict} onChange={setVerdict} options={verdictOptions} placeholder="Leave empty for a rule-based check" isClearable />
       </Stack>
-      {verdict && ['correct', 'partial'].includes(verdict.value) && (
+      {needsLevel(verdict) && (
         <Stack space="space.050">
           <Label labelFor="level">Level shown</Label>
           <Select inputId="level" value={level} onChange={setLevel} options={levelOptions(area)} />
@@ -120,7 +121,7 @@ function Ask({ state, run, busy, canRovo }) {
           <Textfield key={`reason-${round}`} id="reason" onChange={(e) => setReason(e.target.value)} />
         </Stack>
       )}
-      <Inline><LoadingButton appearance="primary" isLoading={busy} isDisabled={asking && !question.trim()} onClick={submit}>Save answer</LoadingButton></Inline>
+      <Inline><LoadingButton appearance="primary" isLoading={busy} isDisabled={(asking && !question.trim()) || (needsLevel(verdict) && !level)} onClick={submit}>Save answer</LoadingButton></Inline>
     </Stack>
   );
 }
@@ -144,9 +145,9 @@ function Answer({ t, run, busy }) {
         {edit ? (
           <Stack space="space.100">
             <Select value={verdict} onChange={setVerdict} options={verdictOptions} placeholder="Judgement" />
-            {verdict && ['correct', 'partial'].includes(verdict.value) && <Select value={level} onChange={setLevel} options={levelOptions(t.area)} placeholder="Level" />}
+            {needsLevel(verdict) && <Select value={level} onChange={setLevel} options={levelOptions(t.area)} placeholder="Level" />}
             <ButtonGroup>
-              <LoadingButton isLoading={busy} isDisabled={!verdict} onClick={async () => { if (await run('revise', { turn: t.turn, verdict: verdict.value, level: level ? level.value : 0 })) setEdit(false); }}>Save change</LoadingButton>
+              <LoadingButton isLoading={busy} isDisabled={!verdict || (needsLevel(verdict) && !level)} onClick={async () => { if (await run('revise', { turn: t.turn, verdict: verdict.value, level: level ? level.value : 0 })) setEdit(false); }}>Save change</LoadingButton>
               <Button appearance="subtle" onClick={() => setEdit(false)}>Cancel</Button>
             </ButtonGroup>
           </Stack>
