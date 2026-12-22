@@ -253,8 +253,8 @@ export const actionRecord = answerWith(async (payload) => {
   const issue = await getIssue(issueKeyOf(payload));
   await requireEdit(issue);
   const rec = await loadReady(issue);
-  const { questionId, question, answer, verdict, level, matchesCode, confidence, reason, quote, followUp } = payload;
-  const proposal = { source: 'rovo', verdict, level, matchesCode, confidence, reason, quote, followUp };
+  const { questionId, question, answer, verdict, level, matchesCode, confidence, reason, followUp } = payload;
+  const proposal = { source: 'rovo', verdict, level, matchesCode, confidence, reason, followUp };
   const next = checked(() => record(rec, { questionId, question, answer, proposal }));
   await save(issue.id, next);
   const t = next.turns[next.turns.length - 1];

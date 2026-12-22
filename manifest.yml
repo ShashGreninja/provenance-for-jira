@@ -17,7 +17,8 @@ modules:
   rovo:agent:
     - key: interview-copilot
       name: Interview Copilot
-      description: Runs an evidence-based technical interview from a candidate's Jira issue and their code history.
+      description: Runs an evidence-based technical interview from a candidate's Jira
+        issue and their code history.
       prompt: |
         You help an interviewer run a technical interview about projects a candidate says they built. The candidate is a Jira issue.
         You talk to the interviewer, never to the candidate.
@@ -54,7 +55,9 @@ modules:
       name: Get interview brief
       function: action-brief
       actionVerb: GET
-      description: Gets what is verified, contradicted and unclear about a candidate, with repository facts, resume claim checks, answers so far and the current report.
+      description: Gets what is verified, contradicted and unclear about a candidate,
+        with repository facts, resume claim checks, answers so far and the
+        current report.
       inputs:
         issueKey:
           title: Issue key
@@ -65,7 +68,9 @@ modules:
       name: Get next question
       function: action-next
       actionVerb: GET
-      description: Gets the best next interview question for a candidate, why it matters, the level descriptions, and a private reference for judging the answer. Changes nothing.
+      description: Gets the best next interview question for a candidate, why it
+        matters, the level descriptions, and a private reference for judging the
+        answer. Changes nothing.
       inputs:
         issueKey:
           title: Issue key
@@ -76,7 +81,9 @@ modules:
       name: Record and judge answer
       function: action-record
       actionVerb: CREATE
-      description: Saves a candidate's answer with your proposed judgement. Fixed rules check the judgement against the repository and may lower it. Returns what was recorded.
+      description: Saves a candidate's answer with your proposed judgement. Fixed
+        rules check the judgement against the repository and may lower it.
+        Returns what was recorded.
       inputs:
         issueKey:
           title: Issue key
@@ -92,12 +99,14 @@ modules:
           title: Question ID
           type: string
           required: false
-          description: The questionId from get-next-question. Leave empty for the interviewer's own question
+          description: The questionId from get-next-question. Leave empty for the
+            interviewer's own question
         question:
           title: Question
           type: string
           required: false
-          description: The question as it was asked. Required for the interviewer's own question
+          description: The question as it was asked. Required for the interviewer's own
+            question
         verdict:
           title: Verdict
           type: string
@@ -123,11 +132,6 @@ modules:
           type: string
           required: true
           description: One sentence on what was right or missing, naming the code
-        quote:
-          title: Quote
-          type: string
-          required: false
-          description: A short phrase copied exactly from the answer that best supports the verdict
         followUp:
           title: Follow-up
           type: string
@@ -137,7 +141,8 @@ modules:
       name: Rank candidates
       function: action-rank
       actionVerb: GET
-      description: Ranks the interviewed candidates of a Jira project, with a reason for each place.
+      description: Ranks the interviewed candidates of a Jira project, with a reason
+        for each place.
       inputs:
         projectKey:
           title: Project key
@@ -196,4 +201,4 @@ app:
       required: true
     confluence:
       required: false
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/92b5bee6-03db-434d-9364-73ff06e4fe54
