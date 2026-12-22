@@ -50,7 +50,7 @@ export const ANSWER_INJECTION = /ignore (all |the |any )?(previous|prior|above|e
 export const TEMPLATE = /\bplaceholder (answer|text|response)\b|\breplace this( text)? with\b|\blorem ipsum\b|\b(your|the candidate'?s?) (answer|response) (goes )?here\b|^\s*(todo|tbd|n\/?a|none|-+|\.+)\s*[.!]?\s*$/i;
 // "I don't know" is honest. It never counts as a conflict with the code.
 export const DONT_KNOW = /\b(?:do not|don'?t|dont|can'?t|cant|cannot)\s+(?:really\s+|quite\s+)?(?:know|remember|recall)\b|\bno (?:idea|clue)\b|\bnot (?:really )?sure\b|\bi forgot\b/i;
-export const PERSONAL = /\b(age|gender|married|marital|religio\w*|nationality|ethnic\w*|pregnan\w*|disabilit\w*|where are you from|college|university)\b/i;
+export const PERSONAL = /\b(age|gender|married|marital|religio\w*|nationality|ethnic\w*|pregnan\w*|disabilit\w*|where are you from|how old are you|college|university|your (?:own )?(?:family|wife|husband|spouse|partner|parents|mother|father|kids|children|health|caste|birthday))\b/i;
 
 const w = (label, re, cased) => ({ label, re, cased });
 // Names that are also ordinary words (React, Express, Next) count only when imported, configured or listed as a dependency.

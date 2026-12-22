@@ -158,6 +158,8 @@ test('own questions are classified, personal ones refused, and the limit holds',
   let rec = await makeRecord();
   assert.equal(resolveItem(rec, { question: 'Why did you pick JSON files instead of a database?' }).area, 'design_reasoning');
   assert.throws(() => resolveItem(rec, { question: 'Which university did you attend?' }), /personal/);
+  assert.throws(() => resolveItem(rec, { question: 'How is your family doing these days?' }), /personal/);
+  assert.doesNotThrow(() => resolveItem(rec, { question: 'How does the planner score each hour for children with asthma?' }));
   for (let n = 0; n < 20; n++) rec = record(rec, { question: `How does step number${n} part${n} thing${n} work?`, answer: GOOD });
   assert.equal(suggest(rec).question, null);
   assert.throws(() => record(rec, { question: 'How?', answer: 'x' }), /limit/);
