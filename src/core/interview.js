@@ -354,7 +354,7 @@ export function report(rec) {
     const shown = p ? turns.filter((t) => t.project === p.name && ['understanding', 'design_reasoning'].includes(t.area) && t.credited) : [];
     if (score >= T.jobFitIndirect && shown.length) {
       const best = shown.reduce((a, t) => (t.credited > a.credited ? t : a));
-      return { ...r, level: Math.min(score, best.credited), how: `shown in ${p.name}`, turns: [best.turn] };
+      return { ...r, level: Math.min(score, best.credited), how: `used in ${p.name}, not asked directly`, turns: [best.turn] };
     }
     return { ...r, level: null, how: 'not covered yet', turns: [] };
   });
