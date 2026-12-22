@@ -1,0 +1,7 @@
+body { margin: 0; padding: 2px; background: transparent; font: 14px/20px "Atlassian Sans", ui-sans-serif, -apple-system, "Segoe UI", Ubuntu, sans-serif; color: var(--ds-text, #292a2e); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+button { font: inherit; font-weight: 500; padding: 6px 12px; border: 0; border-radius: 6px; cursor: pointer; background: var(--ds-background-neutral, #0515240f); color: var(--ds-text, #292a2e); }
+button:hover { background: var(--ds-background-neutral-hovered, #0b120e24); }
+button:focus-visible { outline: 2px solid var(--ds-border-focused, #4688ec); outline-offset: 0; }
+button:disabled { opacity: 0.5; cursor: default; }
+#status { color: var(--ds-text-subtle, #505258); }

@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, CodeBlock, DynamicTable, Heading, Inline, Label, Link, List, ListItem, LoadingButton, Lozenge, ProgressBar, SectionMessage, Select, Spinner,
+  Box, Button, ButtonGroup, CodeBlock, DynamicTable, Frame, Heading, Inline, Label, Link, List, ListItem, LoadingButton, Lozenge, ProgressBar, SectionMessage, Select, Spinner,
   Stack, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Strong,
 } from '@forge/react';
-import { invoke, rovo, router } from '@forge/bridge';
-import { count, AREA_LABEL, OUTCOME_LABEL, QUESTION_LIMIT, RUBRIC, SKILLS } from '../core/rules.js';
+import { invoke, rovo } from '@forge/bridge';
+import { count, AREA_LABEL, JUDGE_LABEL, MAX_TURNS, QUESTION_LIMIT, RUBRIC, SKILLS, VERDICT_LABEL } from '../core/rules.js';
 
 const TONE = {
   confirmed: 'success', contradicted: 'removed', not_settled: 'moved', verified: 'success', unclear: 'moved',
   correct: 'success', partial: 'inprogress', wrong: 'removed', vague: 'moved', off_topic: 'moved', no_answer: 'default',
 };
-const VERDICT = { correct: 'Correct', partial: 'Partly correct', wrong: 'Conflicts with the code', vague: 'Too vague', off_topic: 'Off topic', no_answer: 'No answer' };
 const CLAIM = { verified: 'Supported', contradicted: 'Contradicted', unclear: 'Ask about it' };
-const verdictOptions = Object.entries(VERDICT).map(([value, label]) => ({ value, label }));
+const verdictOptions = Object.entries(VERDICT_LABEL).map(([value, label]) => ({ value, label }));
+const QUICK = ['correct', 'partial', 'vague', 'no_answer', 'wrong'];
 const needsLevel = (v) => Boolean(v) && ['correct', 'partial'].includes(v.value);
+const askRovo = (prompt) => rovo.open({ type: 'forge', agentName: 'Interview Copilot', agentKey: 'interview-copilot', prompt });
 const levelOptions = (area) => RUBRIC[area].map((t, n) => ({ value: n, label: `${n}: ${t}` }));
 
 const Evidence = ({ items }) => (items && items.length ? (
@@ -49,82 +50,126 @@ function Setup({ state, run, busy }) {
   );
 }
 
+/** One click judges an answer. No typing, no form. */
+const Judge = ({ busy, onPick, disabled }) => (
+  <Inline space="space.100" shouldWrap>
+    {QUICK.map((v) => <Button key={v} appearance={v === 'correct' ? 'primary' : 'default'} isDisabled={busy || disabled} onClick={() => onPick(v)}>{VERDICT_LABEL[v]}</Button>)}
+  </Inline>
+);
+
 function Ask({ state, run, busy, canRovo }) {
-  const { next, turns, issue } = state;
+  const { next, turns, pending, issue } = state;
   const [own, setOwn] = useState(false);
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [verdict, setVerdict] = useState(null);
-  const [level, setLevel] = useState(null);
-  const [reason, setReason] = useState('');
-  const [guide, setGuide] = useState(false);
+  const [note, setNote] = useState('');
+  const [open, setOpen] = useState({});
   const [round, setRound] = useState(0); // a new key empties the text fields after a save
-  const area = own ? 'understanding' : next.area;
-  if (!next.question && turns.length >= QUESTION_LIMIT) return <SectionMessage appearance="success" title="All questions asked"><Text>Open the Report tab to share the result.</Text></SectionMessage>;
+  const asked = turns.length + pending.length;
+  const full = asked >= MAX_TURNS;
   const asking = own || !next.question;
-  const submit = async () => {
-    const ok = await run('record', {
-      questionId: asking ? null : next.id, question: asking ? question : null, answer,
-      verdict: verdict && verdict.value, level: level ? level.value : 0, reason,
-    });
-    if (ok) { setAnswer(''); setVerdict(null); setLevel(null); setReason(''); setQuestion(''); setOwn(false); setGuide(false); setRound((n) => n + 1); }
-  };
+  const flip = (key) => setOpen((o) => ({ ...o, [key]: !o[key] }));
+  const clear = () => { setNote(''); setQuestion(''); setOwn(false); setOpen({}); setRound((n) => n + 1); };
+  const input = { questionId: asking ? null : next.id, question: asking ? question : null, answer: note };
+  const judge = async (verdict) => { if (await run('record', { ...input, verdict })) clear(); };
+  const later = async () => { if (await run('keep', input)) clear(); };
+  const skip = async () => { if (await run('skip', { question: next.question })) clear(); };
   return (
     <Stack space="space.200">
       <Inline spread="space-between" alignBlock="center" shouldWrap space="space.100">
-        <Text>Question {turns.length + 1} of at most {QUESTION_LIMIT}</Text>
-        {canRovo && <Button onClick={() => rovo.open({ type: 'forge', agentName: 'Interview Copilot', agentKey: 'interview-copilot', prompt: `Brief me on candidate ${issue.key}, then give me the next question.` })}>Continue with Rovo</Button>}
+        <Text>{asked < QUESTION_LIMIT ? `Question ${asked + 1} of about ${QUESTION_LIMIT}` : `${count(asked, 'question')} asked`}</Text>
+        <Inline space="space.100" shouldWrap>
+          {canRovo && <Button onClick={() => askRovo(`Brief me on candidate ${issue.key}, then give me the next question.`)}>Continue with Rovo</Button>}
+          <Button isDisabled={busy} onClick={() => run('end', {})}>End interview</Button>
+        </Inline>
       </Inline>
-      {asking ? (
-        <Stack space="space.050">
-          {!next.question && <Text>{next.reason}</Text>}
-          <Label labelFor="own">Your question</Label>
-          <Textfield key={`own-${round}`} id="own" onChange={(e) => setQuestion(e.target.value)} />
-        </Stack>
-      ) : (
-        <Box backgroundColor="color.background.neutral" padding="space.200">
+      {next.advice && <SectionMessage appearance="information"><Text>{next.advice}</Text></SectionMessage>}
+      {full ? <Text>The limit of {MAX_TURNS} answers is reached. End the interview to share it.</Text> : (
+        <Stack space="space.200">
+          {asking ? (
+            <Stack space="space.050">
+              {!next.question && <Text>{next.reason}</Text>}
+              <Label labelFor="own">What did you ask? A few words are enough.</Label>
+              <Textfield key={`own-${round}`} id="own" onChange={(e) => setQuestion(e.target.value)} />
+            </Stack>
+          ) : (
+            <Box backgroundColor="color.background.neutral" padding="space.200">
+              <Stack space="space.100">
+                <Inline space="space.100"><Lozenge appearance="inprogress">{AREA_LABEL[next.area]}</Lozenge><Text>{next.project}</Text></Inline>
+                <Heading size="small">{next.question}</Heading>
+                {open.simple && next.simple && <Text><Strong>Simpler:</Strong> {next.simple}</Text>}
+                <Text>{next.reason}</Text>
+                <Evidence items={next.evidence} />
+              </Stack>
+            </Box>
+          )}
+          <Inline space="space.050" shouldWrap>
+            {!asking && next.simple && !open.simple && <Button appearance="subtle" onClick={() => flip('simple')}>Simpler wording</Button>}
+            {!asking && next.code && <Button appearance="subtle" onClick={() => flip('code')}>{open.code ? 'Hide code' : 'Show code'}</Button>}
+            {!asking && (next.expect || next.diff) && <Button appearance="subtle" onClick={() => flip('guide')}>{open.guide ? 'Hide answer guide' : 'Answer guide (for you only)'}</Button>}
+            {!asking && <Button appearance="subtle" isDisabled={busy} onClick={skip}>Skip</Button>}
+            {next.question && <Button appearance="subtle" onClick={() => setOwn(!own)}>{own ? 'Use the suggested question' : 'I asked something else'}</Button>}
+          </Inline>
+          {open.code && !asking && <Stack space="space.050"><Text>You can show this code to the candidate.</Text><CodeBlock text={next.code} language="text" /></Stack>}
+          {open.guide && !asking && <Stack space="space.050">{next.expect && <Text>{next.expect}</Text>}{next.diff && <CodeBlock text={next.diff} language="diff" />}</Stack>}
           <Stack space="space.100">
-            <Inline space="space.100"><Lozenge appearance="inprogress">{AREA_LABEL[next.area]}</Lozenge><Text>{next.project}</Text></Inline>
-            <Heading size="small">{next.question}</Heading>
-            <Text>{next.reason}</Text>
-            <Evidence items={next.evidence} />
+            <Heading size="xsmall">How was the answer?</Heading>
+            <Judge busy={busy} disabled={asking && !question.trim()} onPick={judge} />
           </Stack>
-        </Box>
-      )}
-      <ButtonGroup>
-        {!asking && (next.expect || next.code || next.diff) && <Button appearance="subtle" onClick={() => setGuide(!guide)}>{guide ? 'Hide reference' : 'Show reference (for you only)'}</Button>}
-        {next.question && <Button appearance="subtle" onClick={() => { setOwn(!own); setLevel(null); }}>{own ? 'Use the suggested question' : 'Ask my own question'}</Button>}
-      </ButtonGroup>
-      {guide && !asking && (
-        <Stack space="space.100">
-          {next.expect && <Text>{next.expect}</Text>}
-          {(next.diff || next.code) && <CodeBlock text={next.diff || next.code} language={next.diff ? 'diff' : 'text'} />}
+          <Stack space="space.050">
+            <Label labelFor="note">Note (optional)</Label>
+            <TextArea key={`note-${round}`} id="note" onChange={(e) => setNote(e.target.value)} placeholder="Leave this empty if you plan to import the meeting transcript." />
+            {note.trim() && <Inline><Button appearance="subtle" isDisabled={busy || (asking && !question.trim())} onClick={later}>Save note and judge later</Button></Inline>}
+          </Stack>
         </Stack>
       )}
-      <Stack space="space.050">
-        <Label labelFor="answer">Candidate's answer</Label>
-        <TextArea key={`answer-${round}`} id="answer" onChange={(e) => setAnswer(e.target.value)} placeholder="Type or paste what the candidate said. Short notes are fine." />
-      </Stack>
-      <Stack space="space.050">
-        <Label labelFor="verdict">Your judgement (content only, not fluency)</Label>
-        <Select inputId="verdict" value={verdict} onChange={setVerdict} options={verdictOptions} placeholder="Leave empty for a rule-based check" isClearable />
-      </Stack>
-      {needsLevel(verdict) && (
-        <Stack space="space.050">
-          <Label labelFor="level">Level shown</Label>
-          <Select inputId="level" value={level} onChange={setLevel} options={levelOptions(area)} />
-        </Stack>
-      )}
-      {verdict && (
-        <Stack space="space.050">
-          <Label labelFor="reason">Why (optional)</Label>
-          <Textfield key={`reason-${round}`} id="reason" onChange={(e) => setReason(e.target.value)} />
-        </Stack>
-      )}
-      <Inline><LoadingButton appearance="primary" isLoading={busy} isDisabled={(asking && !question.trim()) || (needsLevel(verdict) && !level)} onClick={submit}>Save answer</LoadingButton></Inline>
     </Stack>
   );
 }
+
+function Import({ run, busy }) {
+  const [show, setShow] = useState(false);
+  const [text, setText] = useState('');
+  const [done, setDone] = useState(null);
+  const send = async (candidate) => { const res = await run('importTranscript', { text, candidate }); if (res) setDone(res.summary); };
+  if (!show) return <Inline><Button onClick={() => setShow(true)}>Import meeting transcript</Button></Inline>;
+  return (
+    <Box padding="space.200" backgroundColor="elevation.surface.sunken">
+      <Stack space="space.150">
+        <Heading size="xsmall">Import meeting transcript</Heading>
+        <Text>Paste the transcript from Zoom, Google Meet or Teams, or a link to a Confluence page that holds it. The app finds the questions and answers, so nobody has to type them.</Text>
+        <TextArea id="transcript" onChange={(e) => setText(e.target.value)} placeholder={'Asha: What does the project do?\nRavi: It plans ...'} />
+        <ButtonGroup>
+          <LoadingButton appearance="primary" isLoading={busy} isDisabled={!text.trim()} onClick={() => send(null)}>Find answers</LoadingButton>
+          <Button appearance="subtle" onClick={() => { setShow(false); setDone(null); }}>Close</Button>
+        </ButtonGroup>
+        {done && (
+          <SectionMessage appearance="success">
+            <Text>Read {done.candidate} as the candidate. {count(done.added, 'answer')} waiting for a judgement{done.filled ? `, ${count(done.filled, 'answer')} added to questions you already judged` : ''}.{done.personal ? ` ${count(done.personal, 'personal question')} left out.` : ''}{done.over ? ` ${count(done.over, 'answer')} left out because of the limit of ${MAX_TURNS}.` : ''}</Text>
+            <Inline space="space.050" shouldWrap>{done.speakers.filter((n) => n !== done.candidate).map((n) => <Button key={n} appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => send(n)}>{`${n} is the candidate`}</Button>)}</Inline>
+          </SectionMessage>
+        )}
+      </Stack>
+    </Box>
+  );
+}
+
+const Waiting = ({ state, run, busy, canRovo }) => (
+  <Stack space="space.150">
+    <Inline spread="space-between" alignBlock="center" shouldWrap space="space.100">
+      <Heading size="small">{count(state.pending.length, 'answer')} to judge</Heading>
+      {canRovo && <Button appearance="primary" onClick={() => askRovo(`Judge the waiting answers for ${state.issue.key}.`)}>Judge all with Rovo</Button>}
+    </Inline>
+    {state.pending.map((p) => (
+      <Box key={p.id} padding="space.150" backgroundColor="elevation.surface.sunken">
+        <Stack space="space.100">
+          <Text><Strong>{p.question}</Strong></Text>
+          <Text>{p.answer}</Text>
+          <Inline space="space.100" shouldWrap><Judge busy={busy} onPick={(verdict) => run('judgeWaiting', { id: p.id, verdict })} /><Button appearance="subtle" isDisabled={busy} onClick={() => run('dropWaiting', { id: p.id })}>Remove</Button></Inline>
+        </Stack>
+      </Box>
+    ))}
+  </Stack>
+);
 
 function Answer({ t, run, busy }) {
   const [edit, setEdit] = useState(false);
@@ -135,19 +180,19 @@ function Answer({ t, run, busy }) {
       <Stack space="space.100">
         <Text><Strong>{t.turn}. {t.question}</Strong></Text>
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Lozenge appearance={TONE[t.verdict]}>{VERDICT[t.verdict]}</Lozenge>
-          <Text>Level {t.credited}. Judged by {{ rovo: 'Rovo, checked by rules', interviewer: 'the interviewer', rule: 'rules' }[t.source]}.</Text>
+          <Lozenge appearance={TONE[t.verdict]}>{VERDICT_LABEL[t.verdict]}</Lozenge>
+          <Text>Level {t.credited}. Judged by {JUDGE_LABEL[t.source]}.</Text>
         </Inline>
-        <Text>"{t.quote || 'No answer'}"</Text>
+        {t.quote ? <Text>"{t.quote}"</Text> : <Text>No notes taken.</Text>}
         {t.reason && <Text>{t.reason}</Text>}
         {t.notes.map((n) => <Text key={n}>{n}</Text>)}
         <Evidence items={t.evidence} />
         {edit ? (
           <Stack space="space.100">
             <Select value={verdict} onChange={setVerdict} options={verdictOptions} placeholder="Judgement" />
-            {needsLevel(verdict) && <Select value={level} onChange={setLevel} options={levelOptions(t.area)} placeholder="Level" />}
+            {needsLevel(verdict) && <Select value={level} onChange={setLevel} options={levelOptions(t.area)} placeholder="Level (optional)" isClearable />}
             <ButtonGroup>
-              <LoadingButton isLoading={busy} isDisabled={!verdict || (needsLevel(verdict) && !level)} onClick={async () => { if (await run('revise', { turn: t.turn, verdict: verdict.value, level: level ? level.value : 0 })) setEdit(false); }}>Save change</LoadingButton>
+              <LoadingButton isLoading={busy} isDisabled={!verdict} onClick={async () => { if (await run('revise', { turn: t.turn, verdict: verdict.value, level: level ? level.value : null })) setEdit(false); }}>Save change</LoadingButton>
               <Button appearance="subtle" onClick={() => setEdit(false)}>Cancel</Button>
             </ButtonGroup>
           </Stack>
@@ -189,14 +234,14 @@ function Report({ state, run, busy }) {
   const comment = async () => { if (await run('comment', {}, true)) setDone({ text: 'Summary added as a comment.' }); };
   return (
     <Stack space="space.250">
-      <Inline space="space.100" alignBlock="center" shouldWrap><Lozenge appearance={TONE[r.outcome]} isBold>{r.label}</Lozenge><Text>after {count(r.questions, 'question')}</Text></Inline>
+      <Inline space="space.100" alignBlock="center" shouldWrap><Lozenge appearance={TONE[r.outcome]} isBold>{r.label}</Lozenge><Text>after {count(r.questions, 'judged answer')}{r.ended ? '. Interview ended.' : ''}</Text></Inline>
       <Text>This supports the hiring team. It is not a hiring decision.</Text>
-      {r.projects.map((p) => <Text key={p.name}><Strong>{p.name}:</Strong> {OUTCOME_LABEL[p.outcome]}. {p.why}</Text>)}
+      {r.projects.map((p) => <Text key={p.name}><Strong>{p.name}:</Strong> {p.label}. {p.why}</Text>)}
       <Stack space="space.100">
         <Heading size="small">Skills</Heading>
         {SKILLS.map((a) => (
           <Stack key={a} space="space.050">
-            <Text>{AREA_LABEL[a]}: {r.skills[a].level ? `level ${r.skills[a].level} of 4` : (r.skills[a].asked ? 'not shown yet' : 'not asked yet')}</Text>
+            <Text>{AREA_LABEL[a]}: {r.skills[a].level ? `level ${r.skills[a].level} of 4` : (r.skills[a].asked ? `not shown in ${count(r.skills[a].asked, 'question')}` : 'not asked yet')}</Text>
             <ProgressBar value={(r.skills[a].level || 0) / 4} ariaLabel={AREA_LABEL[a]} />
           </Stack>
         ))}
@@ -208,7 +253,7 @@ function Report({ state, run, busy }) {
           rows={r.jobFit.map((j) => ({ key: j.text, cells: [{ key: 'r', content: j.text }, { key: 'p', content: j.priority === 'nice' ? 'Nice to have' : 'Must have' }, { key: 'l', content: j.level ? `${j.level} of 4` : '-' }, { key: 'h', content: j.how }] }))}
         />
       )}
-      <Notes title="Verified" tone="success" rows={r.notes.verified} none="Nothing yet." />
+      <Notes title="Supported" tone="success" rows={r.notes.verified} none="Nothing yet." />
       <Notes title="Contradicted" tone="removed" rows={r.notes.contradicted} none="Nothing." />
       <Notes title="Still unclear" tone="moved" rows={r.notes.unclear} none="Nothing." />
       <Heading size="small">Share with the hiring team</Heading>
@@ -271,12 +316,20 @@ function App() {
       {(status === 'new' || status === 'failed') && <Setup state={state} run={run} busy={busy} />}
       {status === 'analyzing' && <Inline space="space.150" alignBlock="center"><Spinner label="Reading repositories" /><Text>Reading the code and history. This usually takes under a minute, and you can leave this page.</Text></Inline>}
       {status === 'ready' && (
+        <Stack space="space.200">
         <Tabs id="interview">
           <TabList><Tab>Interview</Tab><Tab>Repository evidence</Tab><Tab>Report</Tab></TabList>
           <TabPanel>
             <Box paddingBlock="space.200">
               <Stack space="space.300">
-                <Ask state={state} run={run} busy={busy} canRovo={canRovo} />
+                {state.endedAt ? (
+                  <SectionMessage appearance="success" title={`Interview ended after ${count(state.turns.length + state.pending.length, 'question')}`}>
+                    <Text>Download the files below, or open the Report tab to publish the result. You can still judge answers and import the transcript.</Text>
+                    <Inline><Button isDisabled={busy} onClick={() => run('reopen', {})}>Reopen interview</Button></Inline>
+                  </SectionMessage>
+                ) : <Ask state={state} run={run} busy={busy} canRovo={canRovo} />}
+                <Import run={run} busy={busy} />
+                {state.pending.length > 0 && <Waiting state={state} run={run} busy={busy} canRovo={canRovo} />}
                 {state.turns.length > 0 && <Stack space="space.150"><Heading size="small">Answers so far</Heading>{[...state.turns].reverse().map((t) => <Answer key={t.turn} t={t} run={run} busy={busy} />)}</Stack>}
               </Stack>
             </Box>
@@ -297,6 +350,8 @@ function App() {
           </TabPanel>
           <TabPanel><Box paddingBlock="space.200"><Report state={state} run={run} busy={busy} /></Box></TabPanel>
         </Tabs>
+        {state.turns.length + state.pending.length > 0 && <Frame resource="download" height="44px" />}
+        </Stack>
       )}
     </Stack>
   );

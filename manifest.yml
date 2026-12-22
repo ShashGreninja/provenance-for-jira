@@ -29,6 +29,13 @@ modules:
         3. When the interviewer gives you the candidate's answer, judge it against the reference, change and code from get-next-question, then call record-answer with the answer word for word. Never invent, complete or improve an answer.
         4. Tell the interviewer what was recorded, using the result of record-answer. If its rules changed your judgement, say so and why. Then offer the next question.
         5. If the interviewer asks their own question, pass it as question to record-answer and leave questionId empty.
+        6. If the candidate asks what the question means, do not record it. Offer the simplerWording from get-next-question.
+        7. If advice comes with the next question, tell the interviewer that ending the interview is an option.
+
+        When asked to judge waiting answers (after a transcript import):
+        1. Call get-waiting-answers. Judge every answer against its own reference, change and code.
+        2. Show one short table: question number, judgement, and the reason in under twelve words.
+        3. Call record-judgements once with all of them. Then say what the rules changed, and the result.
 
         How to judge:
         - Judge technical content only. Ignore grammar, fluency, accent, confidence and length. A short correct answer is a good answer. A fluent answer that could fit any project is vague.
@@ -44,11 +51,13 @@ modules:
       conversationStarters:
         - Brief me on this candidate
         - What should I ask next?
-        - What is still unclear about this candidate?
+        - Judge the answers that are waiting
       actions:
         - get-interview-brief
         - get-next-question
         - record-answer
+        - get-waiting-answers
+        - record-judgements
         - rank-candidates
   action:
     - key: get-interview-brief
@@ -137,6 +146,39 @@ modules:
           type: string
           required: false
           description: One follow-up question that does not reveal the reference
+    - key: get-waiting-answers
+      name: Get waiting answers
+      function: action-waiting
+      actionVerb: GET
+      description: Gets the interview answers that are saved but not judged yet,
+        such as those from an imported meeting transcript, each with a private
+        reference for judging it. Changes nothing.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Key of the candidate's Jira issue, such as HIRE-12
+    - key: record-judgements
+      name: Record judgements
+      function: action-judge
+      actionVerb: UPDATE
+      description: Saves your judgements of several waiting answers in one step.
+        Fixed rules check each one against the repository and may lower it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Key of the candidate's Jira issue, such as HIRE-12
+        judgements:
+          title: Judgements
+          type: string
+          required: true
+          description: JSON array with one object per answer. Fields are id (from
+            get-waiting-answers), verdict (correct, partial, wrong, vague or
+            off_topic), level (0 to 4), matchesCode (yes, no or unclear),
+            confidence (1 to 5) and reason (one sentence)
     - key: rank-candidates
       name: Rank candidates
       function: action-rank
@@ -172,6 +214,10 @@ modules:
       handler: index.actionNext
     - key: action-record
       handler: index.actionRecord
+    - key: action-waiting
+      handler: index.actionWaiting
+    - key: action-judge
+      handler: index.actionJudge
     - key: action-rank
       handler: index.actionRank
 resources:
@@ -179,6 +225,8 @@ resources:
     path: src/frontend/panel.jsx
   - key: ranking
     path: src/frontend/ranking.jsx
+  - key: download
+    path: static/download
 permissions:
   scopes:
     - storage:app

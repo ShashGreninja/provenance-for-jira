@@ -1,27 +1,26 @@
 // Confluence storage-format pages and Jira comments. Everything from people or repositories is escaped.
-import { count, AREA_LABEL, SKILLS } from './core/rules.js';
+import { count, AREA_LABEL, JUDGE_LABEL, SKILLS, VERDICT_LABEL } from './core/rules.js';
 
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const link = (e) => (/^https:\/\/(github\.com|bitbucket\.org)\//.test(e.url || '') ? `<a href="${esc(e.url)}">${esc(e.label)}</a>` : esc(e.label));
 const list = (rows, none) => (rows.length ? `<ul>${rows.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : `<p>${none}</p>`);
 const table = (head, rows) => `<table><tbody><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-const words = (v) => esc(String(v).replace(/_/g, ' '));
 
 export function reportPage(issue, rec, r) {
   return [
     `<p>Candidate issue: <a href="${esc(issue.url)}">${esc(issue.key)}</a>. ${count(r.questions, 'question')} asked.</p>`,
     `<h2>Result: ${esc(r.label)}</h2>`,
     '<p>This result supports the hiring team. It is not a hiring decision. "Not settled" means more evidence is needed, and is not held against the candidate.</p>',
-    table(['Project', 'Ownership', 'Why'], r.projects.map((p) => [link({ url: p.url, label: p.name }), words(p.outcome), esc(p.why)])),
+    table(['Project', 'Ownership', 'Why'], r.projects.map((p) => [link({ url: p.url, label: p.name }), esc(p.label), esc(p.why)])),
     '<h2>Skills</h2>',
-    table(['Area', 'Level (of 4)', 'Based on answers'], SKILLS.map((a) => [AREA_LABEL[a], r.skills[a].level || 'Not shown yet', r.skills[a].turns.join(', ') || '-'])),
+    table(['Area', 'Level (of 4)', 'Based on answers'], SKILLS.map((a) => [AREA_LABEL[a], r.skills[a].level || (r.skills[a].asked ? 'Not shown' : 'Not asked'), r.skills[a].turns.join(', ') || '-'])),
     '<h2>Job requirements</h2>',
     r.jobFit.length ? table(['Requirement', 'Priority', 'Level (of 4)', 'Basis'], r.jobFit.map((j) => [esc(j.text), j.priority === 'nice' ? 'Nice to have' : 'Must have', j.level || '-', esc(j.how)])) : '<p>No job description was given.</p>',
-    '<h2>Verified</h2>', list(r.notes.verified, 'Nothing yet.'),
+    '<h2>Supported by evidence</h2>', list(r.notes.verified, 'Nothing yet.'),
     '<h2>Contradicted</h2>', list(r.notes.contradicted, 'Nothing.'),
     '<h2>Still unclear</h2>', list(r.notes.unclear, 'Nothing.'),
     '<h2>Answers and evidence</h2>',
-    ...rec.turns.map((t) => `<h3>${t.turn}. ${esc(t.question)}</h3><blockquote><p>${esc(t.answer) || 'No answer'}</p></blockquote><p><strong>${words(t.verdict)}</strong>, level ${t.credited}, judged by ${{ rovo: 'Rovo and repository rules', interviewer: 'the interviewer', rule: 'repository rules' }[t.source]}. ${esc(t.reason)} ${esc(t.notes.join(' '))}</p>${t.evidence.length ? `<p>Evidence: ${t.evidence.map(link).join(', ')}</p>` : ''}`),
+    ...rec.turns.map((t) => `<h3>${t.turn}. ${esc(t.question)}</h3><blockquote><p>${esc(t.answer) || 'No notes were taken for this answer.'}</p></blockquote><p><strong>${VERDICT_LABEL[t.verdict]}</strong>, level ${t.credited}, judged by ${JUDGE_LABEL[t.source]}. ${esc(t.reason)} ${esc(t.notes.join(' '))}</p>${t.evidence.length ? `<p>Evidence: ${t.evidence.map(link).join(', ')}</p>` : ''}`),
   ].join('');
 }
 
@@ -37,7 +36,7 @@ export function summaryComment(r) {
   return {
     type: 'doc', version: 1,
     content: [strong(`Interview evidence: ${r.label} after ${count(r.questions, 'question')}`),
-      ...section('Verified', r.notes.verified), ...section('Contradicted', r.notes.contradicted), ...section('Ask next', r.notes.unclear)],
+      ...section('Supported by evidence', r.notes.verified), ...section('Contradicted', r.notes.contradicted), ...section('Ask next', r.notes.unclear)],
   };
 }
 

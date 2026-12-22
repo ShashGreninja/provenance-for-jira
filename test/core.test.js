@@ -6,7 +6,8 @@ import path from 'path';
 import git from 'isomorphic-git';
 import { parseRepoUrl, readRepository } from '../src/core/git.js';
 import { analyzeProject, requirements } from '../src/core/analyze.js';
-import { buildBacklog, givesAway, judge, judgingGuide, rank, record, report, resolveItem, revise, suggest } from '../src/core/interview.js';
+import { buildBacklog } from '../src/core/questions.js';
+import { givesAway, judge, judgingGuide, rank, record, report, resolveItem, revise, suggest } from '../src/core/interview.js';
 
 const ME = { name: 'Sam Dev', email: '123+samdev@users.noreply.github.com' };
 const OTHER = { name: 'Lee', email: 'lee@example.com' };
@@ -157,7 +158,7 @@ test('own questions are classified, personal ones refused, and the limit holds',
   let rec = await makeRecord();
   assert.equal(resolveItem(rec, { question: 'Why did you pick JSON files instead of a database?' }).area, 'design_reasoning');
   assert.throws(() => resolveItem(rec, { question: 'Which university did you attend?' }), /personal/);
-  for (let n = 0; n < 10; n++) rec = record(rec, { question: `How does step number${n} part${n} thing${n} work?`, answer: GOOD });
+  for (let n = 0; n < 20; n++) rec = record(rec, { question: `How does step number${n} part${n} thing${n} work?`, answer: GOOD });
   assert.equal(suggest(rec).question, null);
   assert.throws(() => record(rec, { question: 'How?', answer: 'x' }), /limit/);
 });
@@ -178,6 +179,6 @@ test('ranking: unsettled is not punished like contradicted, and order is stable'
 
 test('the stored record stays far below the 240 KB storage limit', async () => {
   let rec = await makeRecord();
-  for (let n = 0; n < 10; n++) rec = record(rec, { question: `How does number${n} part${n} thing${n} work?`, answer: 'x'.repeat(9000) });
-  assert.ok(JSON.stringify(rec).length < 150000);
+  for (let n = 0; n < 20; n++) rec = record(rec, { question: `How does number${n} part${n} thing${n} work?`, answer: 'x'.repeat(9000) });
+  assert.ok(JSON.stringify(rec).length < 180000);
 });

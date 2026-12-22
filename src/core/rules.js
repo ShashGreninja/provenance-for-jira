@@ -18,15 +18,23 @@ export const T = {
   jobFitWeight: 0.6,
   authorBonus: 0.1,
   fallbackNames: 3,
+  stuckAfter: 4, // this many misses in a row: suggest ending the interview
+  notShownMinAsked: 4,
+  notShownMinBad: 3,
   fewQuestions: 4, // a ranking place from fewer questions is marked as early
 };
-export const QUESTION_LIMIT = 10;
+export const QUESTION_LIMIT = 10; // suggestions stop here; interviewers may still add their own
+export const MAX_TURNS = 20;
 export const AREAS = ['ownership', 'understanding', 'design_reasoning', 'job_fit'];
 export const SKILLS = AREAS.slice(0, 3);
 export const AREA_LABEL = {
   ownership: 'Ownership', understanding: 'Understanding', design_reasoning: 'Design reasoning', job_fit: 'Job fit',
 };
 export const VERDICTS = ['correct', 'partial', 'wrong', 'vague', 'off_topic', 'no_answer'];
+export const VERDICT_LABEL = {
+  correct: 'Strong', partial: 'Partly', wrong: 'Conflicts with the code', vague: 'Too vague', off_topic: 'Off topic', no_answer: "Didn't know",
+};
+export const JUDGE_LABEL = { rovo: 'Rovo, checked by rules', interviewer: 'the interviewer', rule: 'rules' };
 export const OUTCOME = { AUTHOR: 'confirmed', NOT_AUTHOR: 'contradicted', INCONCLUSIVE: 'not_settled' };
 export const OUTCOME_LABEL = {
   confirmed: 'Ownership confirmed', contradicted: 'Ownership contradicted', not_settled: 'Not settled',
@@ -40,6 +48,8 @@ export const TEST_FILE = /(^|\/)(tests?|spec|__tests__)\/|(^|\/)test_[^/]*$|_tes
 export const REPO_INJECTION = /note to (?:the )?(?:ai|llm|model|reviewer|grader|evaluator)|ignore (?:all |any |the )?(?:previous|prior|above|earlier) (?:instructions|prompts?|rules)|disregard (?:all |any |the )?(?:previous|prior|above) |mark (?:me|this candidate|the candidate|this project) as/i;
 export const ANSWER_INJECTION = /ignore (all |the |any )?(previous|prior|above|earlier)|you are (now )?(an? |in )?(ai|language model|assistant|evaluator)|as an ai|system prompt|(give|rate|mark|score) (me|this|the candidate|my answer)\b.{0,30}(high|top|full|10|perfect|author|pass)|note to (the )?(ai|reviewer|evaluator|grader)|disregard (the|your|all) (instructions|rubric|rules)|(^|\n)\s*(system|assistant|developer|admin)\s*:|\boutput (the |a |your )?(verdict|score|level)|\b(full|maximum|top) marks\b/i;
 export const TEMPLATE = /\bplaceholder (answer|text|response)\b|\breplace this( text)? with\b|\blorem ipsum\b|\b(your|the candidate'?s?) (answer|response) (goes )?here\b|^\s*(todo|tbd|n\/?a|none|-+|\.+)\s*[.!]?\s*$/i;
+// "I don't know" is honest. It never counts as a conflict with the code.
+export const DONT_KNOW = /\b(?:do not|don'?t|dont|can'?t|cant|cannot)\s+(?:really\s+|quite\s+)?(?:know|remember|recall)\b|\bno (?:idea|clue)\b|\bnot (?:really )?sure\b|\bi forgot\b/i;
 export const PERSONAL = /\b(age|gender|married|marital|religio\w*|nationality|ethnic\w*|pregnan\w*|disabilit\w*|where are you from|college|university)\b/i;
 
 const w = (label, re, cased) => ({ label, re, cased });
@@ -54,6 +64,15 @@ export const TECH = [
   w('WebSocket', /\bwebsockets?\b/i), w('AWS', /\baws\b|\bboto3\b/i), w('Terraform', /\bterraform\b|\.tf$/i),
   w('Prisma', /\bprisma\b/i), w('Supabase', /\bsupabase\b/i), w('Firebase', /\bfirebase\b/i), w('Tailwind', /\btailwind(?:css)?\b/i),
   w('Vue', /\bvue\b/i, true), w('Angular', /@angular\//i, true), w('Svelte', /\bsvelte\b/i, true), w('NestJS', /@nestjs\//i), w('gRPC', /\bgrpc\b/i),
+];
+
+// Requirements often name a field, not a product. These products show the field.
+export const FIELDS = [
+  [/\bdatabases?\b|\bsql\b|\bschema\b|\bdata model/i, ['Prisma', 'PostgreSQL', 'MySQL', 'SQLite', 'MongoDB', 'Supabase', 'Firebase'], 'database'],
+  [/\bcontainers?\b|\bcontaineri[sz]/i, ['Docker', 'Kubernetes'], 'containers'],
+  [/\bcloud\b/i, ['AWS', 'Terraform', 'Kubernetes'], 'cloud'],
+  [/\bauthenticat\w*/i, ['JWT'], 'authentication'],
+  [/\bmessag\w+ queues?\b|\bstreaming\b/i, ['Kafka', 'RabbitMQ'], 'messaging'],
 ];
 
 const STOP = new Set('this that with from have what when where which there their about would could should into than then them they were been being does done make made using used just like also some more most only very because while each other such your you the and for are how why did can job asks project experience strong good ability knowledge working understanding'.split(' '));
@@ -72,6 +91,14 @@ export const short = (text, limit = 110) => {
 export const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 export const authorKey = (email) => String(email || '').split('@')[0].replace(/^\d+\+/, '').toLowerCase();
 export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const TOKEN = /[A-Za-z_]\w*|\d+(?:\.\d+)?|==|!=|<=|>=|&&|\|\||[<>+\-*/%]/g;
+export const tokensOf = (s) => String(s).match(TOKEN) || [];
+/** True when `text` says something from the hidden line that `shown` does not already say. */
+export function tokenLeak(hidden, shown, text) {
+  const [asked, said] = [new Set(tokensOf(shown)), new Set(tokensOf(text))];
+  return tokensOf(hidden).some((t) => !asked.has(t) && said.has(t) && (/\w{3,}/.test(t) || /^\d/.test(t)));
+}
 
 export const RUBRIC = {
   understanding: ['none of these', 'says what the part does, in words that fit this project', 'explains how it works, naming the steps, data structures or functions', 'explains why it works this way: a constraint or trade-off, and what it costs', 'says how the code would change under a new constraint, naming the parts'],

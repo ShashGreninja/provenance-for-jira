@@ -1,16 +1,27 @@
-// Development check: node scripts/try-repo.js <repository url> <git handle>
+﻿// Development check: node scripts/try-repo.js <repository url> <git name> [resume line ...]
+// Prints the interview a strong candidate and a candidate who knows nothing would get.
 import { fetchRepository } from '../src/core/git.js';
 import { analyzeProject, requirements } from '../src/core/analyze.js';
-import { buildBacklog } from '../src/core/interview.js';
+import { buildBacklog } from '../src/core/questions.js';
+import { record, report, suggest } from '../src/core/interview.js';
 
-const [url, handle = ''] = process.argv.slice(2);
+const [url, handle = '', ...claims] = process.argv.slice(2);
 const started = Date.now();
 const repo = await fetchRepository(url);
-const read = Date.now() - started;
-const reqs = requirements('Requirements:\n- Strong TypeScript or Rust skills\n- Experience with cloud services\nNice to have:\n- Docker');
-const a = analyzeProject(repo, { handles: [handle], claims: ['Built the whole project from scratch', 'Uses React and Docker'], reqs });
+const reqs = requirements('Requirements:\n- Strong TypeScript and React skills\n- Experience designing relational databases\n- Ability to debug problems in a codebase you did not write alone\nNice to have:\n- Experience with Next.js\n- Experience with Docker');
+const a = analyzeProject(repo, { handles: [handle], claims, reqs });
 const { defs, othersOnly, ...p } = a.project;
-console.log(JSON.stringify({ readMs: read, totalMs: Date.now() - started, memoryMB: Math.round(process.memoryUsage().rss / 1048576), files: Object.keys(repo.files).length, facts: p.facts, tech: p.tech, scores: p.scores, flags: p.flags.map((f) => f.text), claims: p.claims.map((c) => `${c.status}: ${c.why}`) }, null, 1));
+console.log(`${Date.now() - started} ms, ${Math.round(process.memoryUsage().rss / 1048576)} MB, ${p.facts.candidateCommits}/${p.facts.commits} commits, tech: ${p.tech.join(', ')}`);
+p.claims.forEach((c) => console.log(`${c.status}: ${c.claim}`));
 const items = buildBacklog([a], reqs);
-items.forEach((i) => console.log(`${i.id} ${i.area}/${i.level} ${i.question}`));
+for (const [who, verdict] of [['STRONG', 'correct'], ['KNOWS NOTHING', 'no_answer']]) {
+  let rec = { projects: [a.project], reqs, items, turns: [] };
+  console.log(`\n== ${who}`);
+  for (let q = suggest(rec); q.question; q = suggest(rec)) {
+    console.log(`${rec.turns.length + 1}. [${q.area}] ${q.question}\n     simpler: ${q.simple}${q.advice ? `\n     advice: ${q.advice}` : ''}`);
+    rec = record(rec, { questionId: q.id, answer: '', proposal: { source: 'interviewer', verdict } });
+  }
+  const r = report(rec);
+  console.log(`-> ${r.label}: ${r.projects[0].why}`);
+}
 console.log('stored bytes', JSON.stringify({ p: a.project, items }).length);
