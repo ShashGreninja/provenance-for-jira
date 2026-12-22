@@ -53,10 +53,20 @@ function historyFacts(repo, handles) {
   const real = repo.commits.filter((c) => !c.merge);
   const total = real.reduce((n, c) => n + c.added, 0) || 1;
   const largest = real.reduce((a, c) => (!a || c.added > a.added ? c : a), null);
-  const by = {};
-  real.forEach((c) => { (by[authorKey(c.email)] ||= []).push(c); });
+  // One person often commits under several e-mails. Commits that share an e-mail or a name count as one person.
+  const person = new Map();
+  let people = 0;
+  real.forEach((c) => {
+    const keys = [`e:${authorKey(c.email)}`, `n:${c.name.trim().toLowerCase()}`];
+    const known = [...new Set(keys.map((k) => person.get(k)).filter((v) => v !== undefined))];
+    const id = known.length ? known[0] : (people += 1);
+    if (known.length > 1) person.forEach((v, k) => { if (known.includes(v)) person.set(k, id); });
+    keys.forEach((k) => person.set(k, id));
+  });
+  const who = (c) => person.get(`e:${authorKey(c.email)}`);
   // A handle may be an e-mail, its local part, or the name used in the commits.
-  const isMine = (c) => handles.some((h) => h === authorKey(c.email) || h === c.email.toLowerCase() || h === c.name.toLowerCase());
+  const named = new Set(real.filter((c) => handles.some((h) => h === authorKey(c.email) || h === c.email.toLowerCase() || h === c.name.trim().toLowerCase())).map(who));
+  const isMine = (c) => named.has(who(c));
   const mine = real.filter(isMine);
   const times = real.map((c) => c.timestamp);
   return {
@@ -67,7 +77,7 @@ function historyFacts(repo, handles) {
       spanDays: real.length ? Math.round((Math.max(...times) - Math.min(...times)) / 8640) / 10 : 0,
       firstDate: real.length ? real[0].date : null, lastDate: real.length ? real[real.length - 1].date : null,
       largestShare: largest ? Math.round((largest.added / total) * 100) / 100 : 0,
-      contributors: Object.keys(by).length, handleKnown: handles.length > 0, handleMatched: mine.length > 0,
+      contributors: new Set(real.map(who)).size, handleKnown: handles.length > 0, handleMatched: mine.length > 0,
       candidateCommits: mine.length, truncated: repo.truncated,
     },
   };
@@ -85,7 +95,7 @@ function historyFlags(repo, h) {
   }
   if (f.handleKnown && f.handleMatched && f.candidateCommits / f.commits < T.candidateCommitShare) {
     const others = h.real.filter((c) => !h.isMine(c));
-    flags.push({ kind: 'other_authors', text: `${f.candidateCommits} of ${f.commits} commits are by the candidate's account.`, evidence: others.slice(-2).map((c) => commitEv(repo, c)) });
+    flags.push({ kind: 'other_authors', text: `${f.candidateCommits} of ${f.commits} commits are by the candidate. Merges are not counted.`, evidence: others.slice(-2).map((c) => commitEv(repo, c)) });
   }
   if (f.handleKnown && !f.handleMatched) {
     // Usually a different git e-mail, so this is a note for the interviewer and never a doubt.
@@ -104,9 +114,13 @@ function injectionFlags(repo) {
   return hits.length ? [{ kind: 'injection', text: 'The repository contains text addressed to an AI reviewer. It is ignored for judging.', evidence: hits }] : [];
 }
 
+// The strongest proof first: a dependency list, then code, then other files. An ignore list proves nothing.
+const MANIFEST = /(^|\/)(package\.json|requirements[^/]*\.txt|pyproject\.toml|Cargo\.toml|go\.mod|pom\.xml|build\.gradle(\.kts)?|Gemfile|composer\.json)$/;
+const NO_PROOF = /(^|\/)\.[\w-]*ignore$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/;
+const strength = (file) => (MANIFEST.test(file) ? 0 : CODE_FILE.test(file) ? 1 : 2);
 function searchCode(repo, re) {
-  for (const [file, lines] of Object.entries(repo.files)) {
-    if (DOC_FILE.test(file)) continue;
+  const files = Object.entries(repo.files).filter(([f]) => MANIFEST.test(f) || (!DOC_FILE.test(f) && !NO_PROOF.test(f)));
+  for (const [file, lines] of files.sort(([a], [b]) => strength(a) - strength(b))) {
     if (re.test(file)) return { file, line: 1 };
     const n = lines.findIndex((l) => re.test(l));
     if (n >= 0) return { file, line: n + 1 };
@@ -152,7 +166,7 @@ function checkClaim(text, repo, h) {
     const hits = named.map((t) => [t.label, searchCode(repo, t.re)]);
     const missing = hits.filter(([, hit]) => !hit).map(([l]) => l);
     if (missing.length) return ['contradicted', `No file outside the documentation uses ${missing.join(', ')}.`, ends.slice(-1)];
-    return ['verified', `${named.map((t) => t.label).join(', ')} found in the code.`, hits.slice(0, 3).map(([, hit]) => codeEv(repo, hit.file, hit.line))];
+    return ['verified', `${named.map((t) => t.label).join(', ')} found in the code. Ask about the candidate's own part.`, hits.slice(0, 3).map(([, hit]) => codeEv(repo, hit.file, hit.line))];
   }
   return ['unclear', 'The repository alone cannot settle this. Ask about it.', []];
 }

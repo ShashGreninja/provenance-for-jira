@@ -42,14 +42,17 @@ export const TEMPLATE = /\bplaceholder (answer|text|response)\b|\breplace this( 
 export const PERSONAL = /\b(age|gender|married|marital|religio\w*|nationality|ethnic\w*|pregnan\w*|disabilit\w*|where are you from|college|university)\b/i;
 
 const w = (label, re, cased) => ({ label, re, cased });
+// Names that are also ordinary words (React, Express, Next) count only when imported, configured or listed as a dependency.
 export const TECH = [
   w('Redis', /\bredis\b/i), w('JWT', /\bjwt\b|jsonwebtoken|\bpyjwt\b/i), w('Kubernetes', /\bkubernetes\b|\bkubectl\b|\bk8s\b|apiVersion:\s*apps\/v1/i),
   w('Docker', /(^|\/)Dockerfile$|docker-compose|\bFROM\s+\S+:\S+/i), w('PostgreSQL', /\bpostgres(?:ql)?\b|\bpsycopg/i),
-  w('MySQL', /\bmysql\b/i), w('MongoDB', /\bmongo(?:db|ose)?\b/i), w('SQLite', /\bsqlite3?\b/i), w('React', /\breact\b/i, true),
-  w('Next.js', /\bnext\/|\bnext\.config\b|"next":/i), w('Django', /\bdjango\b/i), w('Flask', /\bflask\b/i, true), w('FastAPI', /\bfastapi\b/i),
-  w('Express', /\bexpress\b/i, true), w('Spring', /\bspringframework\b|\bspring-boot\b/i, true), w('GraphQL', /\bgraphql\b/i),
+  w('MySQL', /\bmysql\b/i), w('MongoDB', /\bmongo(?:db|ose)?\b/i), w('SQLite', /\bsqlite3?\b/i), w('React', /["'/]react(?:-dom|-native)?(?:@[\d^~.]+)?["'/](?!\s*:\s*[^"'\s])/i, true),
+  w('Next.js', /["']next(?:\/[\w/-]+)?["'](?!\s*:\s*[^"'\s])|\bnext\.config\b/), w('Django', /\bdjango\b/i), w('Flask', /\bflask\b/i, true), w('FastAPI', /\bfastapi\b/i),
+  w('Express', /["']express["']/, true), w('Spring', /\bspringframework\b|\bspring-boot\b/i, true), w('GraphQL', /\bgraphql\b/i),
   w('Kafka', /\bkafka\b/i), w('RabbitMQ', /\brabbitmq\b|\bpika\b|\bamqp\b/i), w('TensorFlow', /\btensorflow\b/i), w('PyTorch', /\btorch\b/i),
   w('WebSocket', /\bwebsockets?\b/i), w('AWS', /\baws\b|\bboto3\b/i), w('Terraform', /\bterraform\b|\.tf$/i),
+  w('Prisma', /\bprisma\b/i), w('Supabase', /\bsupabase\b/i), w('Firebase', /\bfirebase\b/i), w('Tailwind', /\btailwind(?:css)?\b/i),
+  w('Vue', /\bvue\b/i, true), w('Angular', /@angular\//i, true), w('Svelte', /\bsvelte\b/i, true), w('NestJS', /@nestjs\//i), w('gRPC', /\bgrpc\b/i),
 ];
 
 const STOP = new Set('this that with from have what when where which there their about would could should into than then them they were been being does done make made using used just like also some more most only very because while each other such your you the and for are how why did can job asks project experience strong good ability knowledge working understanding'.split(' '));

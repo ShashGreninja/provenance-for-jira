@@ -11,7 +11,7 @@ const TONE = {
   correct: 'success', partial: 'inprogress', wrong: 'removed', vague: 'moved', off_topic: 'moved', no_answer: 'default',
 };
 const VERDICT = { correct: 'Correct', partial: 'Partly correct', wrong: 'Conflicts with the code', vague: 'Too vague', off_topic: 'Off topic', no_answer: 'No answer' };
-const CLAIM = { verified: 'Verified', contradicted: 'Contradicted', unclear: 'Ask about it' };
+const CLAIM = { verified: 'Supported', contradicted: 'Contradicted', unclear: 'Ask about it' };
 const verdictOptions = Object.entries(VERDICT).map(([value, label]) => ({ value, label }));
 const levelOptions = (area) => RUBRIC[area].map((t, n) => ({ value: n, label: `${n}: ${t}` }));
 
@@ -21,26 +21,27 @@ const Evidence = ({ items }) => (items && items.length ? (
 
 function Setup({ state, run, busy }) {
   const [form, setForm] = useState(state.input || {});
-  const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+  // Fields keep their own text (defaultValue). Sending each key press back as value drops characters in UI Kit.
+  const set = (name) => (e) => { const { value } = e.target; setForm((old) => ({ ...old, [name]: value })); };
   return (
     <Stack space="space.200">
       <Text>Check a candidate's projects against their code and history, then interview from the evidence.</Text>
       {state.status === 'failed' && <SectionMessage appearance="error" title="The analysis stopped"><Text>{state.error}</Text></SectionMessage>}
       <Stack space="space.050">
         <Label labelFor="repos">Public repositories (GitHub or Bitbucket, one per line, up to two)</Label>
-        <TextArea id="repos" value={form.repos} onChange={set('repos')} placeholder="https://github.com/owner/project" />
+        <TextArea id="repos" defaultValue={form.repos} onChange={set('repos')} placeholder="https://github.com/owner/project" />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="handle">Candidate's git username or commit email</Label>
-        <Textfield id="handle" value={form.handle} onChange={set('handle')} />
+        <Textfield id="handle" defaultValue={form.handle} onChange={set('handle')} />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="claims">Resume lines about these projects (one per line)</Label>
-        <TextArea id="claims" value={form.claims} onChange={set('claims')} placeholder="Built the sync service with Redis" />
+        <TextArea id="claims" defaultValue={form.claims} onChange={set('claims')} placeholder="Built the sync service with Redis" />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="jd">Job description (paste the text, or a link to a Confluence page)</Label>
-        <TextArea id="jd" value={form.jd} onChange={set('jd')} />
+        <TextArea id="jd" defaultValue={form.jd} onChange={set('jd')} />
       </Stack>
       <Inline><LoadingButton appearance="primary" isLoading={busy} onClick={() => run('analyze', form)}>Check repositories</LoadingButton></Inline>
     </Stack>
@@ -56,6 +57,7 @@ function Ask({ state, run, busy, canRovo }) {
   const [level, setLevel] = useState(null);
   const [reason, setReason] = useState('');
   const [guide, setGuide] = useState(false);
+  const [round, setRound] = useState(0); // a new key empties the text fields after a save
   const area = own ? 'understanding' : next.area;
   if (!next.question && turns.length >= QUESTION_LIMIT) return <SectionMessage appearance="success" title="All questions asked"><Text>Open the Report tab to share the result.</Text></SectionMessage>;
   const asking = own || !next.question;
@@ -64,7 +66,7 @@ function Ask({ state, run, busy, canRovo }) {
       questionId: asking ? null : next.id, question: asking ? question : null, answer,
       verdict: verdict && verdict.value, level: level ? level.value : 0, reason,
     });
-    if (ok) { setAnswer(''); setVerdict(null); setLevel(null); setReason(''); setQuestion(''); setOwn(false); setGuide(false); }
+    if (ok) { setAnswer(''); setVerdict(null); setLevel(null); setReason(''); setQuestion(''); setOwn(false); setGuide(false); setRound((n) => n + 1); }
   };
   return (
     <Stack space="space.200">
@@ -76,7 +78,7 @@ function Ask({ state, run, busy, canRovo }) {
         <Stack space="space.050">
           {!next.question && <Text>{next.reason}</Text>}
           <Label labelFor="own">Your question</Label>
-          <Textfield id="own" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <Textfield key={`own-${round}`} id="own" onChange={(e) => setQuestion(e.target.value)} />
         </Stack>
       ) : (
         <Box backgroundColor="color.background.neutral" padding="space.200">
@@ -100,7 +102,7 @@ function Ask({ state, run, busy, canRovo }) {
       )}
       <Stack space="space.050">
         <Label labelFor="answer">Candidate's answer</Label>
-        <TextArea id="answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type or paste what the candidate said. Short notes are fine." />
+        <TextArea key={`answer-${round}`} id="answer" onChange={(e) => setAnswer(e.target.value)} placeholder="Type or paste what the candidate said. Short notes are fine." />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="verdict">Your judgement (content only, not fluency)</Label>
@@ -115,7 +117,7 @@ function Ask({ state, run, busy, canRovo }) {
       {verdict && (
         <Stack space="space.050">
           <Label labelFor="reason">Why (optional)</Label>
-          <Textfield id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textfield key={`reason-${round}`} id="reason" onChange={(e) => setReason(e.target.value)} />
         </Stack>
       )}
       <Inline><LoadingButton appearance="primary" isLoading={busy} isDisabled={asking && !question.trim()} onClick={submit}>Save answer</LoadingButton></Inline>
@@ -159,7 +161,7 @@ const Project = ({ p }) => (
     <Inline space="space.100" alignBlock="center" shouldWrap><Heading size="small">{p.name}</Heading><Link href={p.url} openNewTab>Open repository</Link></Inline>
     <Text>{p.facts.commits} commits on {p.facts.activeDays} days, {p.facts.firstDate} to {p.facts.lastDate}. {p.facts.contributors} contributor(s){p.facts.handleMatched ? `, ${p.facts.candidateCommits} commits by the candidate` : ''}.</Text>
     <Text>Found in the code: {[...p.languages, ...p.tech].join(', ') || 'no known technology'}.</Text>
-    {p.flags.map((f) => <SectionMessage key={f.kind} appearance={f.kind === 'handle_unmatched' ? 'information' : 'warning'}><Text>{f.text}</Text><Evidence items={f.evidence} /></SectionMessage>)}
+    {p.flags.map((f) => <SectionMessage key={f.kind} appearance={['handle_unmatched', 'other_authors'].includes(f.kind) ? 'information' : 'warning'}><Text>{f.text}</Text><Evidence items={f.evidence} /></SectionMessage>)}
     {p.claims.map((c) => (
       <Stack key={c.claim} space="space.050">
         <Inline space="space.100" alignBlock="center" shouldWrap><Lozenge appearance={TONE[c.status]}>{CLAIM[c.status]}</Lozenge><Text>{c.claim}</Text></Inline>

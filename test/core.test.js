@@ -88,6 +88,22 @@ test('the repository is read and checked against the claims', async () => {
   assert.equal(p.scores[0], 3);
 });
 
+test('technology proof comes from real use, not from ignore lists or ordinary words', async () => {
+  const claims = ['Built the shop in Next.js', 'Used Express'];
+  const web = analyzeProject(await makeRepo([{ message: 'Start', files: { '.gitignore': '# next.js\n/.next/\nnext.config.js', 'app/page.tsx': "import Link from 'next/link';\n", 'package.json': '{ "dependencies": { "next": "15.0.0" } }' } }]), { claims }).project;
+  assert.deepEqual(web.claims.map((c) => c.status), ['verified', 'contradicted']);
+  assert.match(web.claims[0].evidence[0].label, /^package\.json/);
+  const py = analyzeProject(await makeRepo([{ message: 'Start', files: { 'mail.py': 'KEYS = {"next": move, "react": 1}\n# the next/previous page, express delivery\n' } }]), {}).project;
+  assert.deepEqual(py.tech, []);
+});
+
+test('commits under a second e-mail count for the same person, and only for them', async () => {
+  const f = (n) => ({ [`m${n}.py`]: `x = ${n}\n` });
+  const repo = await makeRepo([{ message: 'a', files: f(1) }, { message: 'b', files: f(2), by: { name: 'Sam Dev', email: 'sam@college.example' } }, { message: 'c', files: f(3), by: OTHER }]);
+  const { facts } = analyzeProject(repo, { handles: ['samdev'] }).project;
+  assert.deepEqual([facts.candidateCommits, facts.contributors], [2, 2]);
+});
+
 test('history questions hide the old line', async () => {
   const rec = await makeRecord();
   const q = rec.items.find((i) => i.kind === 'history:changed');

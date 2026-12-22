@@ -391,7 +391,7 @@ export function report(rec) {
     return { ...r, level: null, how: 'not covered yet', turns: [] };
   });
   const verified = [
-    ...rec.projects.flatMap((p) => p.claims.filter((c) => c.status === 'verified').map((c) => `${p.name}: "${short(c.claim, 90)}"`)),
+    ...rec.projects.flatMap((p) => p.claims.filter((c) => c.status === 'verified').map((c) => `${p.name}: "${short(c.claim, 90)}". ${c.why}`)),
     ...turns.filter((t) => isGood(t)).map((t) => `Answer ${t.turn}: ${short(t.reason || t.quote, 140)}`)];
   const contradicted = [
     ...rec.projects.flatMap((p) => p.claims.filter((c) => c.status === 'contradicted').map((c) => `${p.name}: "${short(c.claim, 90)}". ${c.why}`)),
