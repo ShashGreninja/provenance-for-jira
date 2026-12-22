@@ -4,7 +4,8 @@ import { count, similar, short, tokenLeak } from './rules.js';
 
 // Names such as route.ts or index.js say nothing alone, so they keep their folder.
 const base = (file) => file.split('/').slice(/(^|\/)(route|index|page|main|utils?|types|app|__init__|mod)\.\w+$/.test(file) ? -2 : -1).join('/');
-const said = (doc) => (doc ? ` ("${doc}")` : '');
+const said = (doc) => (doc ? ` Its comment says: "${doc}".` : '');
+const plain = (t) => (t ? t.replace(/`([^`]+)`/g, '\u201c$1\u201d') : t); // Jira shows backticks as they are
 
 // What to ask about a requirement the repository does not show. The first match is used.
 const GAPS = [
@@ -60,7 +61,7 @@ export function buildBacklog(analyses, reqs) {
   const items = [];
   const add = (item) => {
     if (items.some((i) => i.question === item.question)) return;
-    items.push({ id: `q${items.length + 1}`, evidence: [], ...item });
+    items.push({ id: `q${items.length + 1}`, evidence: [], ...item, question: plain(item.question), simple: plain(item.simple), follow: plain(item.follow), topic: plain(item.topic) });
   };
   const projects = analyses.map((a) => a.project);
   analyses.forEach(({ project: p, material: m }, n) => {
@@ -95,10 +96,10 @@ export function buildBacklog(analyses, reqs) {
       const share = { code: d.code, share: true, evidence: d.evidence, link: d.name, topic };
       const used = d.usedIn ? ` It is used in ${d.usedIn}.` : '';
       if (k === 1) {
-        on(80, { ...share, area: 'understanding', level: 3, kind: 'code', question: `Suppose ${topic}${said(d.doc)} gave a wrong result. What would the user see go wrong in ${p.name}?`, simple: `What depends on \`${d.name}\`?`, follow: `Where is the result of \`${d.name}\` used next?`, reason: `Tests whether they know how the parts connect.${used}` });
+        on(80, { ...share, area: 'understanding', level: 3, kind: 'code', question: `Suppose ${topic} gave a wrong result. What would the user see go wrong in ${p.name}?`, simple: `What depends on \`${d.name}\`?`, follow: `Where is the result of \`${d.name}\` used next?`, reason: `Tests whether they know how the parts connect.${said(d.doc)}${used}` });
         return;
       }
-      on(k ? 100 : 20, { ...share, area: 'understanding', level: 2, kind: 'code', question: `Let's look at ${topic}${said(d.doc)}. What goes in, what comes out, and what happens in between?`, simple: `What is \`${d.name}\` for? Give me one example of when it runs.`, follow: `Take one real example. What would \`${d.name}\` return for it, and which line decides that?`, reason: `A central piece of logic in ${p.name}.${used} Show them the code below if it helps.` });
+      on(k ? 100 : 20, { ...share, area: 'understanding', level: 2, kind: 'code', question: `Let's look at ${topic}. What goes in, what comes out, and what happens in between?`, simple: `What is \`${d.name}\` for? Give me one example of when it runs.`, follow: `Take one real example. What would \`${d.name}\` return for it, and which line decides that?`, reason: `A central piece of logic in ${p.name}.${said(d.doc)}${used} Show them the code below if it helps.` });
       if (!k) on(40, { ...share, area: 'design_reasoning', level: 3, kind: 'design', question: `Think about how you wrote ${topic}. What other way could you have done this, and why did you choose this one?`, simple: `What would you change about \`${d.name}\` today?`, follow: `Name one other way to do what \`${d.name}\` does. What would be worse about it?`, reason: 'Someone who made the choice can compare it with another option.' });
     });
 
