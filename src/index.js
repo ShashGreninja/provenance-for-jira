@@ -146,7 +146,7 @@ define('revise', async (req) => {
   const issue = await issueOf(req);
   await requireEdit(issue);
   const rec = await loadReady(issue);
-  const next = checked(() => revise(rec, Number(req.payload.turn), { ...req.payload, by: req.context.accountId }));
+  const next = checked(() => revise(rec, Number(req.payload.turn), req.payload));
   await save(issue.id, next);
   return view(issue, next);
 });

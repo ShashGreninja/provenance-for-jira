@@ -306,7 +306,7 @@ export function record(rec, input) {
 }
 
 /** A person corrects the judgement of an earlier answer. */
-export function revise(rec, number, { verdict, level, reason, by }) {
+export function revise(rec, number, { verdict, level, reason }) {
   if (!VERDICTS.includes(verdict)) throw new Error('Unknown judgement.');
   return {
     ...rec,
@@ -314,7 +314,7 @@ export function revise(rec, number, { verdict, level, reason, by }) {
       if (t.turn !== number) return t;
       let credited = ['correct', 'partial'].includes(verdict) ? Math.max(0, Math.min(4, level == null ? usualLevel(t, verdict) : Number(level) || 0, t.level + (verdict === 'correct' ? 1 : 0))) : 0;
       if (t.reqCap != null) credited = Math.min(credited, t.reqCap);
-      return { ...t, verdict, credited, source: 'interviewer', confidence: null, matchesCode: verdict === 'wrong' ? 'no' : 'unclear', reason: oneLine(reason, 400) || 'Changed by the interviewer.', notes: t.notes.filter((n) => n.startsWith('Repository check')), changedBy: by || null };
+      return { ...t, verdict, credited, source: 'interviewer', confidence: null, matchesCode: verdict === 'wrong' ? 'no' : 'unclear', reason: oneLine(reason, 400) || 'Changed by the interviewer.', notes: t.notes.filter((n) => n.startsWith('Repository check')) };
     }),
   };
 }
@@ -373,10 +373,10 @@ export function report(rec) {
   });
   const verified = [
     ...rec.projects.flatMap((p) => p.claims.filter((c) => c.status === 'verified').map((c) => `${p.name}: "${short(c.claim, 90)}". ${c.why}`)),
-    ...turns.filter((t) => isGood(t)).map((t) => `Answer ${t.turn}: ${short(t.reason || t.quote, 140)}`)];
+    ...turns.filter((t) => isGood(t)).map((t) => `Answer ${t.turn}: ${short(t.reason || t.quote || `rated without notes. The question was: ${t.question}`, 140)}`)];
   const contradicted = [
     ...rec.projects.flatMap((p) => p.claims.filter((c) => c.status === 'contradicted').map((c) => `${p.name}: "${short(c.claim, 90)}". ${c.why}`)),
-    ...turns.filter(conflict).map((t) => `Answer ${t.turn}: ${short(t.reason || t.quote, 140)}`)];
+    ...turns.filter(conflict).map((t) => `Answer ${t.turn}: ${short(t.reason || t.quote || `rated without notes. The question was: ${t.question}`, 140)}`)];
   const unclear = [
     ...(waiting(rec).length ? [`${count(waiting(rec).length, 'answer')} not judged yet.`] : []),
     ...projects.filter((p) => p.outcome === OUTCOME.INCONCLUSIVE).map((p) => `Ownership of ${p.name}: ${p.why}`),
