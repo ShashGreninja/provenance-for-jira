@@ -4,7 +4,7 @@ import ForgeReconciler, {
   Stack, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Strong,
 } from '@forge/react';
 import { invoke, rovo, router } from '@forge/bridge';
-import { AREA_LABEL, OUTCOME_LABEL, QUESTION_LIMIT, RUBRIC, SKILLS } from '../core/rules.js';
+import { count, AREA_LABEL, OUTCOME_LABEL, QUESTION_LIMIT, RUBRIC, SKILLS } from '../core/rules.js';
 
 const TONE = {
   confirmed: 'success', contradicted: 'removed', not_settled: 'moved', verified: 'success', unclear: 'moved',
@@ -160,7 +160,7 @@ function Answer({ t, run, busy }) {
 const Project = ({ p }) => (
   <Stack space="space.150">
     <Inline space="space.100" alignBlock="center" shouldWrap><Heading size="small">{p.name}</Heading><Link href={p.url} openNewTab>Open repository</Link></Inline>
-    <Text>{p.facts.commits} commits on {p.facts.activeDays} days, {p.facts.firstDate} to {p.facts.lastDate}. {p.facts.contributors} contributor(s){p.facts.handleMatched ? `, ${p.facts.candidateCommits} commits by the candidate` : ''}.</Text>
+    <Text>{count(p.facts.commits, 'commit')} on {count(p.facts.activeDays, 'day')}, {p.facts.firstDate} to {p.facts.lastDate}. {count(p.facts.contributors, 'contributor')}{p.facts.handleMatched ? `, ${p.facts.candidateCommits} commits by the candidate` : ''}.</Text>
     <Text>Found in the code: {[...p.languages, ...p.tech].join(', ') || 'no known technology'}.</Text>
     {p.flags.map((f) => <SectionMessage key={f.kind} appearance={['handle_unmatched', 'other_authors'].includes(f.kind) ? 'information' : 'warning'}><Text>{f.text}</Text><Evidence items={f.evidence} /></SectionMessage>)}
     {p.claims.map((c) => (
@@ -189,7 +189,7 @@ function Report({ state, run, busy }) {
   const comment = async () => { if (await run('comment', {}, true)) setDone({ text: 'Summary added as a comment.' }); };
   return (
     <Stack space="space.250">
-      <Inline space="space.100" alignBlock="center" shouldWrap><Lozenge appearance={TONE[r.outcome]} isBold>{r.label}</Lozenge><Text>after {r.questions} question(s)</Text></Inline>
+      <Inline space="space.100" alignBlock="center" shouldWrap><Lozenge appearance={TONE[r.outcome]} isBold>{r.label}</Lozenge><Text>after {count(r.questions, 'question')}</Text></Inline>
       <Text>This supports the hiring team. It is not a hiring decision.</Text>
       {r.projects.map((p) => <Text key={p.name}><Strong>{p.name}:</Strong> {OUTCOME_LABEL[p.outcome]}. {p.why}</Text>)}
       <Stack space="space.100">
@@ -288,7 +288,7 @@ function App() {
                 {state.projects.map((p) => <Project key={p.url} p={p} />)}
                 {confirm ? (
                   <SectionMessage appearance="warning" title="Start over?">
-                    <Text>This deletes the saved analysis and all {state.turns.length} answer(s) for this candidate.</Text>
+                    <Text>This deletes the saved analysis and {count(state.turns.length, 'saved answer')} for this candidate.</Text>
                     <ButtonGroup><Button appearance="danger" isDisabled={busy} onClick={async () => { await run('restart', {}); setConfirm(false); }}>Delete and start over</Button><Button appearance="subtle" onClick={() => setConfirm(false)}>Cancel</Button></ButtonGroup>
                   </SectionMessage>
                 ) : <Inline><Button onClick={() => setConfirm(true)}>Start over</Button></Inline>}

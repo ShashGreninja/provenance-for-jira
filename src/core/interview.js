@@ -1,7 +1,7 @@
 // Question backlog, next-question choice, answer checks, report and ranking. Pure functions over one
 // stored record, so the Jira panel, the Rovo agent and the tests all follow the same rules.
 import {
-  T, QUESTION_LIMIT, AREAS, SKILLS, AREA_LABEL, VERDICTS, OUTCOME, OUTCOME_LABEL, ANSWER_INJECTION, TEMPLATE, PERSONAL, TECH,
+  count, T, QUESTION_LIMIT, AREAS, SKILLS, AREA_LABEL, VERDICTS, OUTCOME, OUTCOME_LABEL, ANSWER_INJECTION, TEMPLATE, PERSONAL, TECH,
   RUBRIC, escapeRe, oneLine, short, similar, words,
 } from './rules.js';
 import { tokensOf } from './analyze.js';
@@ -34,7 +34,7 @@ export function buildBacklog(analyses, reqs) {
     for (const f of p.flags) {
       const q = {
         bulk_commit: `Most of ${p.name} arrived in one commit. How did the code come together before that, and why was it committed at once?`,
-        short_history: `The history of ${p.name} covers only ${p.facts.activeDays} day(s). Where was it developed before that, and what did the first working version look like?`,
+        short_history: `The history of ${p.name} covers only ${count(p.facts.activeDays, 'day')}. Where was it developed before that, and what did the first working version look like?`,
         other_authors: `Several accounts committed to ${p.name}. Which parts did you write yourself, and which did others write?`,
       }[f.kind];
       if (q) on({ area: 'ownership', level: 2, kind: `flag:${f.kind}`, priority: 80 - drop, question: q, reason: `The repository raised this: ${f.text}`, evidence: f.evidence });
@@ -278,7 +278,7 @@ export function judge(rec, item, answer, proposal) {
   } else if (!verdict) {
     const enough = specific.length >= T.fallbackNames;
     [verdict, level] = enough ? ['partial', 1] : ['vague', 0];
-    reason = `Checked by rules only: the answer names ${specific.length} specific part(s) of the code. An interviewer or Rovo should judge it.`;
+    reason = `Checked by rules only: the answer names ${count(specific.length, 'specific part')} of the code. An interviewer or Rovo should judge it.`;
   }
   let credited = ['correct', 'partial'].includes(verdict) ? Math.min(level, item.level + (verdict === 'correct' ? 1 : 0)) : 0;
   if (source === 'rovo') {
@@ -358,7 +358,7 @@ function projectOutcome(p, turns) {
   if ((doubts.length || contradicted.length) && bad.length >= T.notAuthorMinBad && clash.filter(isBad).length >= T.notAuthorMinConflicts && !on.some((t) => isGood(t, false))) {
     return { outcome: OUTCOME.NOT_AUTHOR, turns: turnsOf(bad), why: `The repository raised doubts, and ${bad.length} answers could not explain the code or conflict with it.` };
   }
-  let why = `${good.length} strong and ${bad.length} weak answer(s): not enough either way.`;
+  let why = `${good.length} strong and ${count(bad.length, 'weak answer')}: not enough either way.`;
   if (!on.length) why = 'Not discussed yet.';
   else if (clash.length) why = 'Some answers conflict with the code, but not enough to decide.';
   else if (good.length >= T.authorMinGood && !history.length) why = 'The final code was explained well, but no answer covered what changed in its history.';
@@ -418,7 +418,9 @@ export function rank(entries) {
   rows.sort(order);
   return rows.map((x, i) => {
     const musts = x.r.jobFit.filter((j) => j.priority !== 'nice');
-    const base = `${musts.filter((j) => (j.level || 0) >= 2).length} of ${musts.length} must-haves at level 2 or higher; skills ${SKILLS.map((a) => `${AREA_LABEL[a].toLowerCase()} ${x.r.skills[a].level || '-'}`).join(', ')}.`;
+    const shown = SKILLS.filter((a) => x.r.skills[a].level).map((a) => `${AREA_LABEL[a].toLowerCase()} at level ${x.r.skills[a].level}`);
+    const early = x.r.questions < T.fewQuestions ? ` Early result: only ${count(x.r.questions, 'question')} so far.` : '';
+    const base = `${musts.length ? `Shows ${musts.filter((j) => (j.level || 0) >= 2).length} of ${count(musts.length, 'must-have')}. ` : ''}${shown.length ? `Skills shown: ${shown.join(', ')}.` : 'No skills shown yet.'}${early}`;
     let reason = `Ownership confirmed. ${base}`;
     if (x.last) reason = `Answers and repository contradict the claimed ownership, so placed last. ${base}`;
     else if (x.r.outcome === OUTCOME.INCONCLUSIVE) {

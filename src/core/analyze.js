@@ -1,6 +1,6 @@
 // Checks one repository against what the candidate claims. Rule-based: the same input gives the same result.
 import {
-  T, TECH, CODE_FILE, DOC_FILE, TEST_FILE, REPO_INJECTION, authorKey, escapeRe, short, words,
+  T, TECH, CODE_FILE, DOC_FILE, TEST_FILE, REPO_INJECTION, authorKey, count, escapeRe, short, words,
 } from './rules.js';
 
 const DEF = /^\s*(?:export\s+)?(?:default\s+)?(?:pub(?:lic)?\s+)?(?:static\s+)?(?:async\s+)?(?:def|function|class|func|fn|module)\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w{2,})|^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_]\w{2,})\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>)/;
@@ -91,7 +91,7 @@ function historyFlags(repo, h) {
     flags.push({ kind: 'bulk_commit', text: `${Math.round(f.largestShare * 100)}% of all added lines arrived in one commit.`, evidence: [commitEv(repo, h.largest)] });
   }
   if (!f.truncated && f.activeDays < T.minActiveDays) {
-    flags.push({ kind: 'short_history', text: `Commits exist on only ${f.activeDays} day(s), ${f.firstDate} to ${f.lastDate}.`, evidence: [commitEv(repo, h.first), commitEv(repo, h.last)] });
+    flags.push({ kind: 'short_history', text: `Commits exist on only ${count(f.activeDays, 'day')}, ${f.firstDate === f.lastDate ? f.firstDate : `${f.firstDate} to ${f.lastDate}`}.`, evidence: [commitEv(repo, h.first), commitEv(repo, h.last)] });
   }
   if (f.handleKnown && f.handleMatched && f.candidateCommits / f.commits < T.candidateCommitShare) {
     const others = h.real.filter((c) => !h.isMine(c));
@@ -158,7 +158,7 @@ function checkClaim(text, repo, h) {
   if (m && f.commits && !f.truncated) {
     const days = (Number(m[1]) || NUM[m[1].toLowerCase()] || 1) * DAYS[m[2].toLowerCase()];
     return f.spanDays / days < T.durationRatio
-      ? ['contradicted', `About ${days} days of work claimed, but the history spans ${f.spanDays} day(s).`, ends]
+      ? ['contradicted', `About ${days} days of work claimed, but the history spans ${f.spanDays < 1 ? 'less than a day' : count(f.spanDays, 'day')}.`, ends]
       : ['verified', `The history spans ${f.spanDays} days, which fits the claim.`, ends];
   }
   const named = TECH.filter((t) => new RegExp(`(^|[^\\w])${escapeRe(t.label)}($|[^\\w])`, t.cased ? '' : 'i').test(text));

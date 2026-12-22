@@ -1,5 +1,5 @@
 // Confluence storage-format pages and Jira comments. Everything from people or repositories is escaped.
-import { AREA_LABEL, SKILLS } from './core/rules.js';
+import { count, AREA_LABEL, SKILLS } from './core/rules.js';
 
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const link = (e) => (/^https:\/\/(github\.com|bitbucket\.org)\//.test(e.url || '') ? `<a href="${esc(e.url)}">${esc(e.label)}</a>` : esc(e.label));
@@ -9,7 +9,7 @@ const words = (v) => esc(String(v).replace(/_/g, ' '));
 
 export function reportPage(issue, rec, r) {
   return [
-    `<p>Candidate issue: <a href="${esc(issue.url)}">${esc(issue.key)}</a>. ${r.questions} question(s) asked.</p>`,
+    `<p>Candidate issue: <a href="${esc(issue.url)}">${esc(issue.key)}</a>. ${count(r.questions, 'question')} asked.</p>`,
     `<h2>Result: ${esc(r.label)}</h2>`,
     '<p>This result supports the hiring team. It is not a hiring decision. "Not settled" means more evidence is needed, and is not held against the candidate.</p>',
     table(['Project', 'Ownership', 'Why'], r.projects.map((p) => [link({ url: p.url, label: p.name }), words(p.outcome), esc(p.why)])),
@@ -36,7 +36,7 @@ export function summaryComment(r) {
   const section = (title, rows) => (rows.length ? [strong(title), { type: 'bulletList', content: rows.slice(0, 6).map((x) => ({ type: 'listItem', content: [text(x)] })) }] : []);
   return {
     type: 'doc', version: 1,
-    content: [strong(`Interview evidence: ${r.label} after ${r.questions} question(s)`),
+    content: [strong(`Interview evidence: ${r.label} after ${count(r.questions, 'question')}`),
       ...section('Verified', r.notes.verified), ...section('Contradicted', r.notes.contradicted), ...section('Ask next', r.notes.unclear)],
   };
 }

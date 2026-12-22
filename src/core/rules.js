@@ -18,6 +18,7 @@ export const T = {
   jobFitWeight: 0.6,
   authorBonus: 0.1,
   fallbackNames: 3,
+  fewQuestions: 4, // a ranking place from fewer questions is marked as early
 };
 export const QUESTION_LIMIT = 10;
 export const AREAS = ['ownership', 'understanding', 'design_reasoning', 'job_fit'];
@@ -68,6 +69,7 @@ export const short = (text, limit = 110) => {
   const t = oneLine(text, 2000);
   return t.length <= limit ? t : `${t.slice(0, limit).replace(/\s+\S*$/, '')}...`;
 };
+export const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 export const authorKey = (email) => String(email || '').split('@')[0].replace(/^\d+\+/, '').toLowerCase();
 export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
