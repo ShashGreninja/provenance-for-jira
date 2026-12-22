@@ -164,6 +164,8 @@ test('Rovo findings are stored beside an answer, and only a person rates it', ()
   assert.deepEqual([rec.turns[0].source, rec.turns[0].verdict, rec.turns[0].check.missing], ['interviewer', 'vague', 'what it returns']);
   assert.equal(suggest(rec).question, 'What does evaluate return?'); // Rovo's follow-up is used
   assert.throws(() => addCheck(rec, 'p1', one.check), /already judged/);
+  const missed = addCheck(keep(fresh(), { questionId: suggest(fresh()).id, answer: 'It stores every score in Redis.' }), 'p1', one.check);
+  assert.match(missed.pending[0].check.conflicts, /mentions Redis, but no code in Planner uses it/); // Rovo said none
   const seen = JSON.stringify([waitingGuide(keep(fresh(), { questionId: suggest(fresh()).id, answer: 'x y z' })), questionGuide(fresh(), suggest(fresh()))]);
   assert.doesNotMatch(seen, /"(levels|aimedAtLevel|verdict|level|advice)"/);
 });

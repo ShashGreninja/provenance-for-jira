@@ -241,10 +241,16 @@ function waitingEntry(rec, item, question, answer, from) {
   return { id: `p${seq}`, itemId: known ? item.id : null, item: known ? null : { ...item, code: null }, question, answer, from };
 }
 
+const knownConflicts = (rec, p) => {
+  const project = rec.projects.find((x) => x.name === (itemOf(rec, p) || {}).project) || rec.projects[0];
+  return repositoryConflicts(project, p.answer).map((c) => `The answer ${c.text}`);
+};
 /** Store what Rovo found when it compared a waiting answer with the code. This never rates the answer. */
 export function addCheck(rec, id, check) {
   if (!waiting(rec).some((p) => p.id === id)) throw new Error('This answer is already judged or was removed.');
-  return { ...rec, pending: waiting(rec).map((p) => (p.id === id ? { ...p, check } : p)) };
+  // Rovo can overlook a technology the repository does not use. The fixed check does not.
+  const add = (p) => ({ ...check, conflicts: [...knownConflicts(rec, p), check.conflicts].filter(Boolean).join('. ') });
+  return { ...rec, pending: waiting(rec).map((p) => (p.id === id ? { ...p, check: add(p) } : p)) };
 }
 
 /** Judge one waiting answer. */
