@@ -20,7 +20,7 @@ Everything except the agent works without Rovo.
 2. Create an issue for a candidate. Put repository links and resume bullets in the description to have the form filled in.
 3. Open the issue and add **Interview evidence** from the apps menu.
 4. Enter one or two public GitHub or Bitbucket repositories, the candidate's git username, resume lines and a job description. Select **Check repositories**.
-5. Ask the suggested question aloud and click how the answer was: **Strong**, **Partly**, **Too vague**, **Didn't know** or **Conflicts with the code**. Notes are optional. **End interview** works at any point.
+5. Ask the suggested question aloud. Type the answer and select **Judge with Rovo**, or click how the answer was yourself: **Strong**, **Partly**, **Too vague**, **Didn't know** or **Conflicts with the code**. Typing is optional when you judge it yourself. **End interview** works at any point.
 6. After the call, select **Import meeting transcript** and paste the text from Zoom, Google Meet or Teams. The app fills in what was said and lists answers nobody has judged, which **Judge all with Rovo** handles in one step.
 7. Download the transcript and the report as PDF files below the tabs, or open **Report** to publish to Confluence.
 8. Open **Candidate ranking** in the project to compare candidates.

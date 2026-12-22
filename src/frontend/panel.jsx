@@ -71,7 +71,9 @@ function Ask({ state, run, busy, canRovo }) {
   const clear = () => { setNote(''); setQuestion(''); setOwn(false); setOpen({}); setRound((n) => n + 1); };
   const input = { questionId: asking ? null : next.id, question: asking ? question : null, answer: note };
   const judge = async (verdict) => { if (await run('record', { ...input, verdict })) clear(); };
-  const later = async () => { if (await run('keep', input)) clear(); };
+  const later = async () => { const res = await run('keep', input); if (res) clear(); return res; };
+  const withRovo = async () => { if (await later()) askRovo(`Judge the waiting answers for ${issue.key}.`); };
+  const cannotSave = busy || !note.trim() || (asking && !question.trim());
   const skip = async () => { if (await run('skip', { question: next.question })) clear(); };
   return (
     <Stack space="space.200">
@@ -112,13 +114,17 @@ function Ask({ state, run, busy, canRovo }) {
           {open.code && !asking && <Stack space="space.050"><Text>You can show this code to the candidate.</Text><CodeBlock text={next.code} language="text" /></Stack>}
           {open.guide && !asking && <Stack space="space.050">{next.expect && <Text>{next.expect}</Text>}{next.diff && <CodeBlock text={next.diff} language="diff" />}</Stack>}
           <Stack space="space.100">
-            <Heading size="xsmall">How was the answer?</Heading>
-            <Judge busy={busy} disabled={asking && !question.trim()} onPick={judge} />
+            <Label labelFor="note">Candidate's answer</Label>
+            <TextArea key={`note-${round}`} id="note" onChange={(e) => setNote(e.target.value)} placeholder="Type the answer or its key points, or leave this empty and import the meeting transcript later." />
+            <Inline space="space.100" shouldWrap>
+              {canRovo && <Button appearance="primary" isDisabled={cannotSave} onClick={withRovo}>Judge with Rovo</Button>}
+              <Button isDisabled={cannotSave} onClick={later}>Save and judge later</Button>
+            </Inline>
+            {canRovo && <Text>Rovo compares the answer with the code and its history. Fixed rules then check Rovo's judgement.</Text>}
           </Stack>
-          <Stack space="space.050">
-            <Label labelFor="note">Note (optional)</Label>
-            <TextArea key={`note-${round}`} id="note" onChange={(e) => setNote(e.target.value)} placeholder="Leave this empty if you plan to import the meeting transcript." />
-            {note.trim() && <Inline><Button appearance="subtle" isDisabled={busy || (asking && !question.trim())} onClick={later}>Save note and judge later</Button></Inline>}
+          <Stack space="space.100">
+            <Heading size="xsmall">{canRovo ? 'Or judge it yourself' : 'How was the answer?'}</Heading>
+            <Judge busy={busy} disabled={asking && !question.trim()} onPick={judge} />
           </Stack>
         </Stack>
       )}
