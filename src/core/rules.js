@@ -106,3 +106,19 @@ export const RUBRIC = {
   ownership: ['none of these', 'says which part they worked on', 'describes how a specific part was written, debugged or changed, consistent with the history', 'explains why a change in the history was made, consistent with the diff', 'explains what they would now do differently in their own code and why'],
   job_fit: ['none of these', 'relates the project to the requirement, or names a general habit', 'shows the requirement in this project, saying where', 'explains a choice made for the requirement and what it costs', 'applies the requirement under a new constraint beyond the project'],
 };
+
+/** "Strong, level 1" looks like a mistake unless the page says what the question was worth. */
+export const levelText = (t) => (t.kind === 'opener' && t.verdict === 'correct' && t.credited === 1 ? 'Level 1 of 4, all a warm-up question can show' : `Level ${t.credited} of 4`);
+
+/** Rovo sends one readable line per answer, because the interviewer confirms exactly this text. JSON works too. */
+export function parseJudgements(text) {
+  const raw = String(text || '').trim();
+  if (/^\[/.test(raw)) { try { const list = JSON.parse(raw); return Array.isArray(list) ? list : []; } catch (e) { return []; } }
+  return raw.split(/\n+|\s*;;\s*|\s+(?=p\d+\s*\|)/).map((line) => {
+    const cells = line.split('|').map((c) => c.trim());
+    const [id, verdict, level, matches, confidence, ...reason] = cells;
+    const digit = (v) => (/\d/.test(v || '') ? Number(v.match(/\d/)[0]) : null);
+    if (!/^p\d+$/.test(id) || cells.length < 5) return null;
+    return { id, verdict: verdict.toLowerCase().replace(/\s+/g, '_'), level: digit(level), matchesCode: (/\b(yes|no|unclear)\b/i.exec(matches) || ['', 'unclear'])[1].toLowerCase(), confidence: digit(confidence), reason: reason.join(' ') };
+  }).filter(Boolean);
+}

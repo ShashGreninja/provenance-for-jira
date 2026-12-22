@@ -1,6 +1,6 @@
 // The interview transcript and the report as PDF files. Only text and links are drawn.
 import { PDFDocument, PDFName, PDFString, StandardFonts, rgb } from 'pdf-lib';
-import { AREA_LABEL, JUDGE_LABEL, SKILLS, VERDICT_LABEL, count } from './core/rules.js';
+import { AREA_LABEL, JUDGE_LABEL, SKILLS, VERDICT_LABEL, count, levelText } from './core/rules.js';
 
 const PAGE = [595.28, 841.89]; // A4
 const M = 54;
@@ -98,7 +98,7 @@ export async function transcriptPdf(issue, rec, now) {
     w.text(`${i + 1}. ${t.question}`, { strong: true, size: 11, keep: 34 });
     w.text(t.answer || 'No notes were taken for this answer.', { indent: 12, color: t.answer ? INK : GREY });
     if (t.judged) {
-      w.text(`${VERDICT_LABEL[t.verdict]}, level ${t.credited} of 4. Judged by ${JUDGE_LABEL[t.source]}.`, { indent: 12, size: 9, color: GREY, after: 2 });
+      w.text(`${VERDICT_LABEL[t.verdict]}, ${levelText(t).toLowerCase()}. Judged by ${JUDGE_LABEL[t.source]}.`, { indent: 12, size: 9, color: GREY, after: 2 });
       if (t.reason) w.text(t.reason, { indent: 12, size: 9, color: GREY, after: 2 });
       t.notes.forEach((n) => w.text(n, { indent: 12, size: 9, color: GREY, after: 2 }));
       t.evidence.forEach((e) => w.link(e, 12));

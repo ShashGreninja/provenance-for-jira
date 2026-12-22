@@ -8,8 +8,8 @@ A Forge app that helps a hiring team interview from evidence. It checks a candid
 | --- | --- |
 | Jira issue | The **Interview evidence** panel: claim checks, next question, answers, report |
 | Jira project | The **Candidate ranking** page, with a reason for each place |
-| Rovo | The **Interview Copilot** agent, which briefs, asks, judges and records through four actions |
-| Rovo MCP | The three read-only actions as tools |
+| Rovo | The **Interview Copilot** agent, which briefs, asks, judges and records through six actions |
+| Rovo MCP | The read-only actions as tools |
 | Confluence | Reads the job description from a page; publishes the report and the ranking |
 
 Everything except the agent works without Rovo.
@@ -20,8 +20,10 @@ Everything except the agent works without Rovo.
 2. Create an issue for a candidate. Put repository links and resume bullets in the description to have the form filled in.
 3. Open the issue and add **Interview evidence** from the apps menu.
 4. Enter one or two public GitHub or Bitbucket repositories, the candidate's git username, resume lines and a job description. Select **Check repositories**.
-5. Record a few answers, or select **Continue with Rovo**.
-6. Open **Report** to publish to Confluence. Open **Candidate ranking** in the project to compare candidates.
+5. Ask the suggested question aloud and click how the answer was: **Strong**, **Partly**, **Too vague**, **Didn't know** or **Conflicts with the code**. Notes are optional. **End interview** works at any point.
+6. After the call, select **Import meeting transcript** and paste the text from Zoom, Google Meet or Teams. The app fills in what was said and lists answers nobody has judged, which **Judge all with Rovo** handles in one step.
+7. Download the transcript and the report as PDF files below the tabs, or open **Report** to publish to Confluence.
+8. Open **Candidate ranking** in the project to compare candidates.
 
 Jira asks each person to allow access the first time, because the app reads and writes with that person's own permissions.
 
@@ -39,12 +41,13 @@ Repositories are cloned into temporary storage, read, and deleted. The app store
 
 ## Limits
 
-Public repositories only, up to 80 MB of history, the latest 250 commits, two repositories and ten questions per candidate.
+Public repositories only, up to 80 MB of history, the latest 250 commits, two repositories, ten suggested questions and twenty answers per candidate. PDF files use a standard Latin font, so other scripts print as "?".
 
 ## Develop
 
 ```
 npm install
+npm run build   # the PDF download page
 npm test
 node scripts/try-repo.js https://github.com/owner/project git-username
 npx forge lint

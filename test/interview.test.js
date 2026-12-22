@@ -6,6 +6,7 @@ import {
   dropWaiting, end, importTranscript, judgeWaiting, keep, record, reopen, report, skip, suggest, waitingGuide,
 } from '../src/core/interview.js';
 import { exchanges, guessCandidate, parseTranscript } from '../src/core/transcript.js';
+import { parseJudgements } from '../src/core/rules.js';
 import { reportPdf, transcriptPdf } from '../src/pdf.js';
 
 const ev = (label) => ({ type: 'commit', label, url: 'https://github.com/a/planner/commit/1234567' });
@@ -148,4 +149,22 @@ test('both PDFs are created, also with long, foreign and unusual text', async ()
     if (process.env.PDF_DIR) fs.writeFileSync(`${process.env.PDF_DIR}/${name}.pdf`, bytes);
   }
   await transcriptPdf(issue, fresh(), 1.8e12); // nothing asked yet
+});
+
+test('judgements are read from plain lines, one long line or JSON', () => {
+  const lines = 'p1 | correct | level 2 | matches code: yes | confidence 5 | admits the error\np2 | off topic | level 0 | matches code: no | confidence 4 | talks about lunch';
+  const want = { id: 'p1', verdict: 'correct', level: 2, matchesCode: 'yes', confidence: 5, reason: 'admits the error' };
+  assert.deepEqual(parseJudgements(lines)[0], want);
+  assert.equal(parseJudgements(lines)[1].verdict, 'off_topic');
+  assert.equal(parseJudgements(lines.replace('\n', ' ')).length, 2);
+  assert.deepEqual(parseJudgements(JSON.stringify([want])), [want]);
+  assert.deepEqual(parseJudgements('all good'), []);
+});
+
+test('openly correcting the resume is a good answer, but no proof of ownership', () => {
+  let rec = click(fresh(), 'correct');
+  rec = keep(rec, { questionId: suggest(rec).id, answer: 'Honestly it was a one day hackathon. Two months is wrong, I should fix the resume.' });
+  rec = judgeWaiting(rec, 'p1', { source: 'rovo', verdict: 'correct', level: 2, matchesCode: 'yes', confidence: 5, reason: 'admits it' });
+  assert.deepEqual([rec.turns[1].verdict, rec.turns[1].credited], ['correct', 1]);
+  assert.notEqual(suggest(rec).kind, 'follow_up');
 });

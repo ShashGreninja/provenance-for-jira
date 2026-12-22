@@ -4,7 +4,7 @@ import ForgeReconciler, {
   Stack, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Strong,
 } from '@forge/react';
 import { invoke, rovo } from '@forge/bridge';
-import { count, AREA_LABEL, JUDGE_LABEL, MAX_TURNS, QUESTION_LIMIT, RUBRIC, SKILLS, VERDICT_LABEL } from '../core/rules.js';
+import { count, levelText, AREA_LABEL, JUDGE_LABEL, MAX_TURNS, QUESTION_LIMIT, RUBRIC, SKILLS, VERDICT_LABEL } from '../core/rules.js';
 
 const TONE = {
   confirmed: 'success', contradicted: 'removed', not_settled: 'moved', verified: 'success', unclear: 'moved',
@@ -53,7 +53,7 @@ function Setup({ state, run, busy }) {
 /** One click judges an answer. No typing, no form. */
 const Judge = ({ busy, onPick, disabled }) => (
   <Inline space="space.100" shouldWrap>
-    {QUICK.map((v) => <Button key={v} appearance={v === 'correct' ? 'primary' : 'default'} isDisabled={busy || disabled} onClick={() => onPick(v)}>{VERDICT_LABEL[v]}</Button>)}
+    {QUICK.map((v) => <Button key={v} isDisabled={busy || disabled} onClick={() => onPick(v)}>{VERDICT_LABEL[v]}</Button>)}
   </Inline>
 );
 
@@ -138,10 +138,10 @@ function Import({ run, busy }) {
         <Heading size="xsmall">Import meeting transcript</Heading>
         <Text>Paste the transcript from Zoom, Google Meet or Teams, or a link to a Confluence page that holds it. The app finds the questions and answers, so nobody has to type them.</Text>
         <TextArea id="transcript" onChange={(e) => setText(e.target.value)} placeholder={'Asha: What does the project do?\nRavi: It plans ...'} />
-        <ButtonGroup>
+        <Inline space="space.100">
           <LoadingButton appearance="primary" isLoading={busy} isDisabled={!text.trim()} onClick={() => send(null)}>Find answers</LoadingButton>
           <Button appearance="subtle" onClick={() => { setShow(false); setDone(null); }}>Close</Button>
-        </ButtonGroup>
+        </Inline>
         {done && (
           <SectionMessage appearance="success">
             <Text>Read {done.candidate} as the candidate. {count(done.added, 'answer')} waiting for a judgement{done.filled ? `, ${count(done.filled, 'answer')} added to questions you already judged` : ''}.{done.personal ? ` ${count(done.personal, 'personal question')} left out.` : ''}{done.over ? ` ${count(done.over, 'answer')} left out because of the limit of ${MAX_TURNS}.` : ''}</Text>
@@ -181,7 +181,7 @@ function Answer({ t, run, busy }) {
         <Text><Strong>{t.turn}. {t.question}</Strong></Text>
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Lozenge appearance={TONE[t.verdict]}>{VERDICT_LABEL[t.verdict]}</Lozenge>
-          <Text>Level {t.credited}. Judged by {JUDGE_LABEL[t.source]}.</Text>
+          <Text>{levelText(t)}. Judged by {JUDGE_LABEL[t.source]}.</Text>
         </Inline>
         {t.quote ? <Text>"{t.quote}"</Text> : <Text>No notes taken.</Text>}
         {t.reason && <Text>{t.reason}</Text>}

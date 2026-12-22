@@ -175,10 +175,11 @@ modules:
           title: Judgements
           type: string
           required: true
-          description: JSON array with one object per answer. Fields are id (from
-            get-waiting-answers), verdict (correct, partial, wrong, vague or
-            off_topic), level (0 to 4), matchesCode (yes, no or unclear),
-            confidence (1 to 5) and reason (one sentence)
+          description: "One line per answer, never JSON, because the interviewer reads
+            and confirms this text. Format: id | verdict | level 0-4 | matches code:
+            yes, no or unclear | confidence 1-5 | reason in one sentence. Verdict is
+            correct, partial, wrong, vague or off_topic. Example: p1 | partial |
+            level 1 | matches code: yes | confidence 4 | names the function only"
     - key: rank-candidates
       name: Rank candidates
       function: action-rank

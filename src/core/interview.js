@@ -175,6 +175,10 @@ export function judge(rec, item, answer, proposal) {
   if (source === 'rovo') {
     if (credited && !specific.length) {
       if (item.area === 'job_fit') credited = Math.min(credited, 2);
+      else if (/^(claim|flag)/.test((item.root && (rec.items.find((i) => i.id === item.root) || {}).kind) || item.kind)) {
+        credited = 1; // "Two months was wrong, it was one day" is a good answer without naming any code
+        notes.push('This explains the mismatch. It names no code, so it does not count as proof of ownership.');
+      }
       else {
         [verdict, credited, confidence, source] = ['vague', 0, null, 'rule'];
         notes.push("No level credited: the answer names nothing specific to this code beyond the question's own words.");

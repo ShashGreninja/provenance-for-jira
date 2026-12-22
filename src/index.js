@@ -8,6 +8,7 @@ import { buildBacklog } from './core/questions.js';
 import {
   dropWaiting, end, importTranscript, judgeWaiting, judgingGuide, keep, rank, record, reopen, report, revise, skip, suggest, waitingGuide,
 } from './core/interview.js';
+import { parseJudgements } from './core/rules.js';
 import { reportPdf, transcriptPdf } from './pdf.js';
 import { adfToText, claimLines, rankingPage, reportPage, storageToText, summaryComment } from './pages.js';
 
@@ -313,9 +314,8 @@ export const actionJudge = answerWith(async (payload) => {
   const issue = await getIssue(issueKeyOf(payload));
   await requireEdit(issue);
   let rec = await loadReady(issue);
-  let list;
-  try { list = JSON.parse(String(payload.judgements).replace(/^[^[]*/, '').replace(/[^\]]*$/, '')); } catch (e) { list = null; }
-  if (!Array.isArray(list) || !list.length) throw new UserError('judgements must be a JSON array such as [{"id":"p1","verdict":"partial","level":1,"matchesCode":"yes","confidence":4,"reason":"..."}].');
+  const list = parseJudgements(payload.judgements);
+  if (!list.length) throw new UserError('Write one line per answer, such as: p1 | partial | level 1 | matches code: yes | confidence 4 | names the function but not the reason');
   const recorded = [];
   const problems = [];
   for (const j of list.slice(0, 20)) {

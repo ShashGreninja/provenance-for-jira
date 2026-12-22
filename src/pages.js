@@ -1,5 +1,5 @@
 // Confluence storage-format pages and Jira comments. Everything from people or repositories is escaped.
-import { count, AREA_LABEL, JUDGE_LABEL, SKILLS, VERDICT_LABEL } from './core/rules.js';
+import { count, AREA_LABEL, JUDGE_LABEL, levelText, SKILLS, VERDICT_LABEL } from './core/rules.js';
 
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const link = (e) => (/^https:\/\/(github\.com|bitbucket\.org)\//.test(e.url || '') ? `<a href="${esc(e.url)}">${esc(e.label)}</a>` : esc(e.label));
@@ -20,7 +20,7 @@ export function reportPage(issue, rec, r) {
     '<h2>Contradicted</h2>', list(r.notes.contradicted, 'Nothing.'),
     '<h2>Still unclear</h2>', list(r.notes.unclear, 'Nothing.'),
     '<h2>Answers and evidence</h2>',
-    ...rec.turns.map((t) => `<h3>${t.turn}. ${esc(t.question)}</h3><blockquote><p>${esc(t.answer) || 'No notes were taken for this answer.'}</p></blockquote><p><strong>${VERDICT_LABEL[t.verdict]}</strong>, level ${t.credited}, judged by ${JUDGE_LABEL[t.source]}. ${esc(t.reason)} ${esc(t.notes.join(' '))}</p>${t.evidence.length ? `<p>Evidence: ${t.evidence.map(link).join(', ')}</p>` : ''}`),
+    ...rec.turns.map((t) => `<h3>${t.turn}. ${esc(t.question)}</h3><blockquote><p>${esc(t.answer) || 'No notes were taken for this answer.'}</p></blockquote><p><strong>${VERDICT_LABEL[t.verdict]}</strong>, ${levelText(t).toLowerCase()}, judged by ${JUDGE_LABEL[t.source]}. ${esc(t.reason)} ${esc(t.notes.join(' '))}</p>${t.evidence.length ? `<p>Evidence: ${t.evidence.map(link).join(', ')}</p>` : ''}`),
   ].join('');
 }
 
