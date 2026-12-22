@@ -1,6 +1,8 @@
-# Interview Copilot for Jira
+# Provenance for Jira
 
 A Forge app that helps a hiring team interview from evidence. It checks a candidate's projects against their code and commit history, suggests questions that reading the final code alone does not answer, and keeps what each interviewer learned on the candidate's Jira issue.
+
+Built for Codegeist 2026. [Watch the demo](https://youtu.be/6nN8tbBO1Rg) (under 5 minutes). In Jira, the app is listed as interview-copilot.
 
 ## Where it lives
 
@@ -38,6 +40,8 @@ Jira asks each person to allow access the first time, because the app reads and 
 ## Data
 
 Repositories are cloned into temporary storage, read, and deleted. The app stores the analysis (including short code excerpts), the resume lines and job description entered, and the answers in Forge storage. Only `github.com` and `bitbucket.org` are contacted. **Start over** deletes a candidate's stored record. Pages already published to Confluence stay until someone deletes them there.
+
+See [PRIVACY.md](PRIVACY.md) for the privacy policy.
 
 ## Limits
 
