@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, CodeBlock, DynamicTable, Frame, Heading, Inline, Label, Link, List, ListItem, LoadingButton, Lozenge, ProgressBar, SectionMessage, Select, Spinner,
+  Box, Button, CodeBlock, DynamicTable, Frame, Heading, Inline, Label, Link, List, ListItem, LoadingButton, Lozenge, ProgressBar, SectionMessage, Select, Spinner,
   Stack, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Strong,
 } from '@forge/react';
 import { invoke, rovo } from '@forge/bridge';
@@ -191,10 +191,10 @@ function Answer({ t, run, busy }) {
           <Stack space="space.100">
             <Select value={verdict} onChange={setVerdict} options={verdictOptions} placeholder="Judgement" />
             {needsLevel(verdict) && <Select value={level} onChange={setLevel} options={levelOptions(t.area)} placeholder="Level (optional)" isClearable />}
-            <ButtonGroup>
+            <Inline space="space.100">
               <LoadingButton isLoading={busy} isDisabled={!verdict} onClick={async () => { if (await run('revise', { turn: t.turn, verdict: verdict.value, level: level ? level.value : null })) setEdit(false); }}>Save change</LoadingButton>
               <Button appearance="subtle" onClick={() => setEdit(false)}>Cancel</Button>
-            </ButtonGroup>
+            </Inline>
           </Stack>
         ) : <Inline><Button appearance="subtle" spacing="compact" onClick={() => setEdit(true)}>Change judgement</Button></Inline>}
       </Stack>
@@ -265,10 +265,10 @@ function Report({ state, run, busy }) {
           <Inline><LoadingButton appearance="primary" isLoading={busy} isDisabled={!space} onClick={publish}>Publish report</LoadingButton></Inline>
         </Stack>
       ) : (
-        <ButtonGroup>
+        <Inline space="space.100">
           <LoadingButton appearance="primary" isLoading={busy} onClick={loadSpaces}>Publish to Confluence</LoadingButton>
           <Button isDisabled={busy} onClick={comment}>Add summary as comment</Button>
-        </ButtonGroup>
+        </Inline>
       )}
     </Stack>
   );
@@ -342,7 +342,7 @@ function App() {
                 {confirm ? (
                   <SectionMessage appearance="warning" title="Start over?">
                     <Text>This deletes the saved analysis and {count(state.turns.length, 'saved answer')} for this candidate.</Text>
-                    <ButtonGroup><Button appearance="danger" isDisabled={busy} onClick={async () => { await run('restart', {}); setConfirm(false); }}>Delete and start over</Button><Button appearance="subtle" onClick={() => setConfirm(false)}>Cancel</Button></ButtonGroup>
+                    <Inline space="space.100"><Button appearance="danger" isDisabled={busy} onClick={async () => { await run('restart', {}); setConfirm(false); }}>Delete and start over</Button><Button appearance="subtle" onClick={() => setConfirm(false)}>Cancel</Button></Inline>
                   </SectionMessage>
                 ) : <Inline><Button onClick={() => setConfirm(true)}>Start over</Button></Inline>}
               </Stack>

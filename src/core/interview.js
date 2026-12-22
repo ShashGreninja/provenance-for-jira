@@ -301,7 +301,7 @@ export function revise(rec, number, { verdict, level, reason, by }) {
       if (t.turn !== number) return t;
       let credited = ['correct', 'partial'].includes(verdict) ? Math.max(0, Math.min(4, level == null ? usualLevel(t, verdict) : Number(level) || 0, t.level + (verdict === 'correct' ? 1 : 0))) : 0;
       if (t.reqCap != null) credited = Math.min(credited, t.reqCap);
-      return { ...t, verdict, credited, source: 'interviewer', confidence: null, matchesCode: verdict === 'wrong' ? 'no' : 'unclear', reason: oneLine(reason, 400) || 'Changed by the interviewer.', changedBy: by || null };
+      return { ...t, verdict, credited, source: 'interviewer', confidence: null, matchesCode: verdict === 'wrong' ? 'no' : 'unclear', reason: oneLine(reason, 400) || 'Changed by the interviewer.', notes: t.notes.filter((n) => n.startsWith('Repository check')), changedBy: by || null };
     }),
   };
 }
