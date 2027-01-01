@@ -2,8 +2,6 @@
 
 A Forge app that helps a hiring team interview from evidence. It checks a candidate's projects against their code and commit history, suggests questions that reading the final code alone does not answer, and keeps what each interviewer learned on the candidate's Jira issue.
 
-Built for Codegeist 2026. [Watch the demo](https://youtu.be/6nN8tbBO1Rg) (under 5 minutes). In Jira, the app is listed as interview-copilot.
-
 ## Where it lives
 
 | Atlassian product | What the app adds |
